@@ -64,4 +64,13 @@ class Settings:
     AI_METADATA_PATH: str = os.getenv("AI_METADATA_PATH", _default_metadata)
     AI_UNCERTAINTY_THRESHOLD: float = float(os.getenv("AI_UNCERTAINTY_THRESHOLD", "0.60"))
 
+    # Leaf Gatekeeper Model Configuration
+    _gatekeeper_model = _models_dir / "mobilenet_v3_small_leaf_gatekeeper.pth"
+    _gatekeeper_meta = _models_dir / "mobilenet_v3_small_leaf_gatekeeper_metadata.json"
+
+    AI_GATEKEEPER_MODEL_PATH: str = os.getenv("AI_GATEKEEPER_MODEL_PATH", str(_gatekeeper_model))
+    AI_GATEKEEPER_METADATA_PATH: str = os.getenv("AI_GATEKEEPER_METADATA_PATH", str(_gatekeeper_meta))
+    AI_GATEKEEPER_THRESHOLD: float = float(os.getenv("AI_GATEKEEPER_THRESHOLD", "0.75"))
+    AI_GATEKEEPER_ENABLED: bool = os.getenv("AI_GATEKEEPER_ENABLED", "true").lower() in ("true", "1", "yes")
+
 settings = Settings()

@@ -1,6 +1,20 @@
+import base64
 import io
 from pathlib import Path
 from PIL import Image
+
+
+def _get_sample_leaf_bytes() -> bytes:
+    """Helper to load a real coriander or fenugreek leaf image from processed test dataset."""
+    test_image_dir = Path(__file__).resolve().parent.parent.parent / "dataset_processed" / "test"
+    sample_images = list(test_image_dir.rglob("*.png"))
+    if sample_images:
+        return sample_images[0].read_bytes()
+    # Fallback to synthetic leaf pattern if processed dataset is missing
+    im = Image.new("RGB", (224, 224), color=(34, 139, 34))
+    buf = io.BytesIO()
+    im.save(buf, format="PNG")
+    return buf.getvalue()
 
 
 def test_list_scans(client, auth_headers):
@@ -40,11 +54,8 @@ def test_trigger_camera_capture(client, auth_headers):
 
 def test_diagnose_scan_file(client, auth_headers):
     """Test image file upload diagnosis with MobileNetV3 model."""
-    # Create a synthetic 224x224 RGB test leaf image in-memory
-    im = Image.new("RGB", (224, 224), color=(34, 139, 34)) # Forest green leaf color
-    buf = io.BytesIO()
-    im.save(buf, format="PNG")
-    buf.seek(0)
+    leaf_bytes = _get_sample_leaf_bytes()
+    buf = io.BytesIO(leaf_bytes)
 
     files = {"file": ("test_leaf.png", buf, "image/png")}
     response = client.post(
@@ -57,6 +68,9 @@ def test_diagnose_scan_file(client, auth_headers):
     data = response.json()
 
     assert "id" in data
+    assert data["isLeaf"] is True
+    assert data["status"] == "diagnosed"
+    assert data["rejectionReason"] is None
     assert data["predictedCrop"] in ("Coriander", "Fenugreek")
     assert "predictedDisease" in data
     assert "confidence" in data
@@ -89,6 +103,7 @@ def test_diagnose_scan_json_filepath(client, auth_headers):
     )
     assert response.status_code == 200
     data = response.json()
+    assert data["isLeaf"] is True
     assert data["predictedCrop"] in ("Coriander", "Fenugreek")
     assert len(data["topPredictions"]) == 3
     assert data["confidence"] > 0
@@ -96,12 +111,8 @@ def test_diagnose_scan_json_filepath(client, auth_headers):
 
 def test_diagnose_scan_base64(client, auth_headers):
     """Test diagnosis via Base64 encoded image request."""
-    im = Image.new("RGB", (224, 224), color=(34, 139, 34))
-    buf = io.BytesIO()
-    im.save(buf, format="PNG")
-    b64_str = "data:image/png;base64," + io.BytesIO(buf.getvalue()).getvalue().hex() # Or standard b64
-    import base64
-    b64_data = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("utf-8")
+    leaf_bytes = _get_sample_leaf_bytes()
+    b64_data = "data:image/png;base64," + base64.b64encode(leaf_bytes).decode("utf-8")
 
     payload = {
         "imageBase64": b64_data,
@@ -114,6 +125,7 @@ def test_diagnose_scan_base64(client, auth_headers):
     )
     assert response.status_code == 200
     data = response.json()
+    assert data["isLeaf"] is True
     assert "predictedCrop" in data
     assert "topPredictions" in data
     assert len(data["topPredictions"]) == 3
@@ -191,10 +203,8 @@ def test_diagnose_scan_with_real_leaf_image(client, auth_headers):
 
 def test_diagnose_response_schema_completeness(client, auth_headers):
     """Verify all ScanDiagnosisResponse fields are present and correctly typed."""
-    im = Image.new("RGB", (224, 224), color=(60, 180, 75))
-    buf = io.BytesIO()
-    im.save(buf, format="JPEG")
-    buf.seek(0)
+    leaf_bytes = _get_sample_leaf_bytes()
+    buf = io.BytesIO(leaf_bytes)
 
     files = {"file": ("leaf_schema_test.jpg", buf, "image/jpeg")}
     response = client.post(
@@ -211,12 +221,18 @@ def test_diagnose_response_schema_completeness(client, auth_headers):
         "imageUrl", "timestamp", "recommendations",
         "predictedCrop", "predictedDisease", "rawClass",
         "isUncertain", "topPredictions", "thresholdApplied",
+        "isLeaf", "status", "rejectionReason", "gatekeeperConfidence",
     ]
     for field in required_fields:
         assert field in data, f"Missing required response field: {field}"
 
     # Type checks matching frontend ScanDiagnosisResponse contract
     assert isinstance(data["id"], str) and data["id"].startswith("scan-")
+    assert data["isLeaf"] is True
+    assert data["status"] == "diagnosed"
+    assert data["rejectionReason"] is None
+    assert isinstance(data["gatekeeperConfidence"], (int, float))
+    assert 0.0 <= data["gatekeeperConfidence"] <= 1.0
     assert isinstance(data["isHealthy"], bool)
     assert isinstance(data["confidence"], (int, float))
     assert 0 <= data["confidence"] <= 100
@@ -246,6 +262,38 @@ def test_diagnose_response_schema_completeness(client, auth_headers):
     # Confidence values should sum to <= 100 (top-3 subset of softmax)
     total = sum(p["confidence"] for p in data["topPredictions"])
     assert total <= 100.1, f"Top-3 confidence total {total} exceeds 100%"
+
+
+def test_diagnose_scan_non_leaf_rejection(client, auth_headers):
+    """Verify that a non-leaf image (solid background / face / hand) is rejected by gatekeeper."""
+    # Synthetic non-leaf solid patch
+    im = Image.new("RGB", (224, 224), color=(34, 139, 34))
+    buf = io.BytesIO()
+    im.save(buf, format="PNG")
+    buf.seek(0)
+
+    files = {"file": ("non_leaf_sample.png", buf, "image/png")}
+    response = client.post(
+        "/api/v1/ai/scans/diagnose",
+        headers=auth_headers,
+        files=files,
+    )
+    assert response.status_code == 200
+    data = response.json()
+
+    assert data["isLeaf"] is False
+    assert data["status"] == "rejected"
+    assert data["rejectionReason"] == "non_leaf_detected"
+    assert data["plantType"] == "Unknown"
+    assert data["diseaseName"] == "Non-Leaf Object Detected"
+    assert data["confidence"] == 0.0
+    assert data["isHealthy"] is False
+    assert data["isUncertain"] is True
+    assert len(data["topPredictions"]) == 0
+    assert isinstance(data["recommendations"], list)
+    assert len(data["recommendations"]) >= 1
+    assert data["gatekeeperConfidence"] is not None
+    assert data["gatekeeperConfidence"] >= 0.50
 
 
 def test_diagnose_multipart_field_name_file(client, auth_headers):

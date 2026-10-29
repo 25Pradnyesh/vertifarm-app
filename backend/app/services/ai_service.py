@@ -112,14 +112,66 @@ class AIService:
     def __init__(self):
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.model: Optional[nn.Module] = None
+        self.gatekeeper_model: Optional[nn.Module] = None
         self.uncertainty_threshold: float = settings.AI_UNCERTAINTY_THRESHOLD
+        self.gatekeeper_threshold: float = settings.AI_GATEKEEPER_THRESHOLD
         self.mean: List[float] = [0.485, 0.456, 0.406]
         self.std: List[float] = [0.229, 0.224, 0.225]
-        self.padding_color: Tuple[int, int, int] = (124, 116, 104) # ImageNet mean RGB
+        self.padding_color: Tuple[int, int, int] = (124, 116, 104)  # ImageNet mean RGB
         self.class_names: List[str] = CLASS_NAMES
+        self.gatekeeper_class_names: List[str] = ["non_leaf", "leaf"]
         self.transform = None
+        self.gatekeeper_transform = None
 
         self._load_model()
+        self._load_gatekeeper_model()
+
+    def _load_gatekeeper_model(self):
+        """Loads Stage 1 leaf gatekeeper binary classifier into memory."""
+        gatekeeper_path = Path(settings.AI_GATEKEEPER_MODEL_PATH)
+        metadata_path = Path(settings.AI_GATEKEEPER_METADATA_PATH)
+
+        if metadata_path.exists():
+            try:
+                with metadata_path.open("r", encoding="utf-8") as f:
+                    meta = json.load(f)
+                    if "class_mapping" in meta:
+                        mapping = meta["class_mapping"]
+                        sorted_classes = sorted(mapping.keys(), key=lambda k: mapping[k])
+                        if sorted_classes:
+                            self.gatekeeper_class_names = sorted_classes
+            except Exception as e:
+                logger.warning(f"Failed to read gatekeeper metadata: {e}")
+
+        self.gatekeeper_transform = transforms.Compose([
+            transforms.Resize((224, 224)),
+            transforms.ToTensor(),
+            transforms.Normalize(mean=self.mean, std=self.std),
+        ])
+
+        if gatekeeper_path.exists():
+            try:
+                checkpoint = torch.load(
+                    gatekeeper_path, map_location=self.device, weights_only=False
+                )
+                gk = models.mobilenet_v3_small(weights=None)
+                in_features = gk.classifier[3].in_features
+                gk.classifier[3] = nn.Linear(in_features, len(self.gatekeeper_class_names))
+                gk.load_state_dict(checkpoint["model_state_dict"])
+                gk.to(self.device)
+                gk.eval()
+                self.gatekeeper_model = gk
+                logger.info(
+                    f"Successfully loaded MobileNetV3-Small leaf gatekeeper model from {gatekeeper_path} on {self.device}"
+                )
+            except Exception as e:
+                logger.error(f"Failed to load leaf gatekeeper model checkpoint: {e}")
+                self.gatekeeper_model = None
+        else:
+            logger.warning(
+                f"Leaf gatekeeper checkpoint not found at {gatekeeper_path}."
+            )
+            self.gatekeeper_model = None
 
     def _load_model(self):
         """Loads model weights and configuration once into memory."""
@@ -173,7 +225,7 @@ class AIService:
     def preprocess_image(self, image: Image.Image) -> torch.Tensor:
         """
         Applies deterministic aspect-ratio-preserving fit to 224x224 with ImageNet-mean canvas padding.
-        Matches the training pipeline exactly.
+        Matches the Stage 2 disease model training pipeline exactly.
         """
         image = ImageOps.exif_transpose(image).convert("RGB")
         image.thumbnail((224, 224), Image.Resampling.LANCZOS)
@@ -186,6 +238,15 @@ class AIService:
         tensor = self.transform(canvas)
         return tensor.unsqueeze(0).to(self.device)
 
+    def preprocess_gatekeeper_image(self, image: Image.Image) -> torch.Tensor:
+        """
+        Applies direct 224x224 RGB resize and ImageNet normalization.
+        Matches the Stage 1 gatekeeper training/eval pipeline.
+        """
+        image = ImageOps.exif_transpose(image).convert("RGB")
+        tensor = self.gatekeeper_transform(image)
+        return tensor.unsqueeze(0).to(self.device)
+
     def diagnose_image(
         self,
         image_bytes: bytes,
@@ -195,7 +256,10 @@ class AIService:
         image_url: Optional[str] = None,
     ) -> ScanDiagnosisResponse:
         """
-        Executes disease diagnosis inference on raw image bytes.
+        Executes two-stage diagnosis pipeline on raw image bytes:
+        Stage 1: Leaf Gatekeeper binary classifier (MobileNetV3-Small) validates foliage presence.
+                 Rejects non-leaf inputs (people, hands, pots, floors, equipment) before disease inference.
+        Stage 2: 6-Class plant disease classifier (MobileNetV3-Small) identifies crop and pathology.
         """
         if not image_bytes:
             raise ValueError("Empty image data provided.")
@@ -209,6 +273,89 @@ class AIService:
         # Reopen after verify()
         image = Image.open(io.BytesIO(image_bytes))
 
+        # --- Stage 1: Leaf Gatekeeper Validation ---
+        gk_confidence: Optional[float] = None
+        if settings.AI_GATEKEEPER_ENABLED:
+            if self.gatekeeper_model is None:
+                self._load_gatekeeper_model()
+                if self.gatekeeper_model is None:
+                    raise RuntimeError("Gatekeeper leaf validation service is unavailable.")
+
+            try:
+                gk_tensor = self.preprocess_gatekeeper_image(image)
+                with torch.no_grad():
+                    gk_logits = self.gatekeeper_model(gk_tensor)
+                    gk_probs = torch.softmax(gk_logits, dim=1)[0].cpu().numpy()
+            except Exception as exc:
+                logger.error(f"Gatekeeper leaf validation inference error: {exc}")
+                raise RuntimeError(f"Gatekeeper leaf validation failed: {exc}")
+
+            # Index 0 is non_leaf, Index 1 is leaf
+            p_non_leaf = float(gk_probs[0])
+            p_leaf = float(gk_probs[1])
+
+            if p_leaf < self.gatekeeper_threshold:
+                # REJECT: Non-leaf detected!
+                scan_id = f"scan-{uuid.uuid4().hex[:8]}"
+                timestamp_str = time.strftime("Today, %I:%M %p")
+                resolved_img_url = (
+                    image_url
+                    or f"https://images.unsplash.com/photo-1592417817098-8f3d6910a566?w=600&scan={scan_id}"
+                )
+                rejection_recommendations = [
+                    "Position the camera 10–20 cm above a single plant canopy.",
+                    "Avoid capturing hands, growers, greenhouse framing, or floor media.",
+                    "Ensure uniform diffuse lighting without direct glare or deep shadows.",
+                    "Focus directly on a cluster of coriander or fenugreek foliage.",
+                ]
+                rejection_confidence = round(p_non_leaf, 4)
+
+                domain_scan = DomainAIScan(
+                    id=scan_id,
+                    farm_id=farm_id,
+                    user_id=user_id,
+                    plant_type="Unknown",
+                    disease_name="Non-Leaf Object Detected",
+                    is_healthy=False,
+                    confidence=0.0,
+                    image_url=resolved_img_url,
+                    timestamp=timestamp_str,
+                    recommendations=rejection_recommendations,
+                    is_leaf=False,
+                    status="rejected",
+                    rejection_reason="non_leaf_detected",
+                    gatekeeper_confidence=rejection_confidence,
+                )
+                db.scans[scan_id] = domain_scan
+
+                return ScanDiagnosisResponse(
+                    id=scan_id,
+                    plantType="Unknown",
+                    diseaseName="Non-Leaf Object Detected",
+                    isHealthy=False,
+                    confidence=0.0,
+                    imageUrl=resolved_img_url,
+                    timestamp=timestamp_str,
+                    recommendations=rejection_recommendations,
+                    predictedCrop="Unknown",
+                    predictedDisease="Non-Leaf Object Detected",
+                    rawClass="non_leaf",
+                    isUncertain=True,
+                    uncertaintyMessage=(
+                        "The uploaded photograph does not appear to contain coriander or fenugreek foliage. "
+                        "Please ensure the camera is focused directly on a plant leaf."
+                    ),
+                    topPredictions=[],
+                    thresholdApplied=self.gatekeeper_threshold,
+                    isLeaf=False,
+                    status="rejected",
+                    rejectionReason="non_leaf_detected",
+                    gatekeeperConfidence=rejection_confidence,
+                )
+            else:
+                gk_confidence = round(p_leaf, 4)
+
+        # --- Stage 2: 6-Class Disease Classification ---
         # Lazy re-load if model wasn't loaded initially
         if self.model is None:
             self._load_model()
@@ -274,6 +421,10 @@ class AIService:
             image_url=resolved_img_url,
             timestamp=timestamp_str,
             recommendations=crop_info.get("recommendations", []),
+            is_leaf=True,
+            status="diagnosed",
+            rejection_reason=None,
+            gatekeeper_confidence=gk_confidence,
         )
         db.scans[scan_id] = domain_scan
 
@@ -293,6 +444,10 @@ class AIService:
             uncertaintyMessage=uncertainty_msg,
             topPredictions=top_predictions,
             thresholdApplied=self.uncertainty_threshold,
+            isLeaf=True,
+            status="diagnosed",
+            rejectionReason=None,
+            gatekeeperConfidence=gk_confidence,
         )
 
     def get_scans(self, user_id: str) -> List[AIScan]:
@@ -311,6 +466,10 @@ class AIService:
                 imageUrl=s.image_url,
                 timestamp=s.timestamp,
                 recommendations=s.recommendations,
+                isLeaf=getattr(s, "is_leaf", True),
+                status=getattr(s, "status", "diagnosed"),
+                rejectionReason=getattr(s, "rejection_reason", None),
+                gatekeeperConfidence=getattr(s, "gatekeeper_confidence", None),
             )
             for s in reversed(scans)
         ]
@@ -331,6 +490,10 @@ class AIService:
             imageUrl=s.image_url,
             timestamp=s.timestamp,
             recommendations=s.recommendations,
+            isLeaf=getattr(s, "is_leaf", True),
+            status=getattr(s, "status", "diagnosed"),
+            rejectionReason=getattr(s, "rejection_reason", None),
+            gatekeeperConfidence=getattr(s, "gatekeeper_confidence", None),
         )
 
     def get_camera_status(self, user_id: str) -> CameraCapture:

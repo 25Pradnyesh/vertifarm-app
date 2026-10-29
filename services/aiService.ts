@@ -133,6 +133,10 @@ export const aiService = {
         },
       ],
       thresholdApplied: 0.6,
+      isLeaf: true,
+      status: 'diagnosed',
+      rejectionReason: null,
+      gatekeeperConfidence: 0.992,
     };
   },
 

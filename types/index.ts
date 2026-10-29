@@ -105,6 +105,10 @@ export interface AIScan {
   imageUrl: string;
   timestamp: string;
   recommendations: string[];
+  isLeaf?: boolean;
+  status?: string;
+  rejectionReason?: string | null;
+  gatekeeperConfidence?: number | null;
 }
 
 export interface ScanDiagnosisResponse extends AIScan {
@@ -115,6 +119,10 @@ export interface ScanDiagnosisResponse extends AIScan {
   uncertaintyMessage?: string | null;
   topPredictions: PredictionDetail[];
   thresholdApplied: number;
+  isLeaf?: boolean;
+  status?: string;
+  rejectionReason?: string | null;
+  gatekeeperConfidence?: number | null;
 }
 
 export interface CameraCapture {

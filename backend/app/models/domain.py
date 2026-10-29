@@ -106,6 +106,10 @@ class AIScan:
     image_url: str
     timestamp: str
     recommendations: List[str] = field(default_factory=list)
+    is_leaf: bool = True
+    status: str = "diagnosed"
+    rejection_reason: Optional[str] = None
+    gatekeeper_confidence: Optional[float] = None
 
 @dataclass
 class CameraCapture:

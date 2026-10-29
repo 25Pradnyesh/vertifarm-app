@@ -53,6 +53,10 @@ export default function AIScanResultScreen() {
   }, [params.diagnosis, params.id]);
 
   const diagnosisResponse = scan as ScanDiagnosisResponse | null;
+  const isRejected =
+    scan?.isLeaf === false ||
+    scan?.rejectionReason === 'non_leaf_detected' ||
+    scan?.status === 'rejected';
   const isHealthy = scan?.isHealthy ?? true;
   const confidence = scan?.confidence ?? 94.2;
   const isUncertain = diagnosisResponse?.isUncertain ?? confidence < 60;
@@ -60,6 +64,13 @@ export default function AIScanResultScreen() {
 
   const recommendations = scan?.recommendations && scan.recommendations.length > 0
     ? scan.recommendations
+    : isRejected
+    ? [
+        'Position the mobile camera 10–20 cm above a single plant canopy.',
+        'Avoid capturing hands, growers, greenhouse framing, or floor media.',
+        'Ensure uniform diffuse lighting without direct glare or deep shadows.',
+        'Focus on a single cluster of coriander or fenugreek foliage.',
+      ]
     : isHealthy
     ? [
         'Foliage demonstrates strong chlorophyll density and healthy leaf morphology.',
@@ -124,12 +135,27 @@ export default function AIScanResultScreen() {
           resizeMode="cover"
         />
         <View style={styles.cropBadgeOverlay}>
-          <Text style={styles.cropBadgeText}>{scan?.plantType || 'Crop'}</Text>
+          <Text style={styles.cropBadgeText}>
+            {isRejected ? 'Non-Leaf Detected' : (scan?.plantType || 'Crop')}
+          </Text>
         </View>
       </View>
 
-      {/* Uncertainty Warning Banner */}
-      {isUncertain && (
+      {/* Uncertainty or Rejection Warning Banner */}
+      {isRejected ? (
+        <View style={styles.rejectionCard}>
+          <View style={styles.rejectionIconWrapper}>
+            <Ionicons name="alert-circle" size={24} color={colors.status.warning.primary} />
+          </View>
+          <View style={styles.rejectionContent}>
+            <Text style={styles.rejectionTitle}>No Suitable Leaf Detected</Text>
+            <Text style={styles.rejectionDescription}>
+              {diagnosisResponse?.uncertaintyMessage ||
+                'The uploaded photograph does not appear to contain coriander or fenugreek foliage. Non-leaf objects (faces, hands, pots, floors) cannot be diagnosed.'}
+            </Text>
+          </View>
+        </View>
+      ) : isUncertain ? (
         <View style={styles.uncertaintyCard}>
           <View style={styles.uncertaintyIconWrapper}>
             <Ionicons name="warning-outline" size={22} color={colors.status.warning.primary} />
@@ -142,46 +168,75 @@ export default function AIScanResultScreen() {
             </Text>
           </View>
         </View>
+      ) : null}
+
+      {/* Disease Diagnosis Overview Card or Gatekeeper Status Card */}
+      {isRejected ? (
+        <Card variant="default" padding="large" style={styles.diagnosisCard}>
+          <View style={styles.diagnosisHeaderRow}>
+            <View>
+              <Text style={styles.sectionLabel}>Gatekeeper Status</Text>
+              <Text style={styles.diseaseTitle}>Input Rejected</Text>
+            </View>
+            <Badge
+              status="warning"
+              label="Non-Leaf"
+              size="medium"
+            />
+          </View>
+
+          <View style={styles.confidenceRow}>
+            <Text style={styles.confidenceLabel}>Non-Leaf Rejection Score</Text>
+            <Text style={[styles.confidenceValue, { color: colors.status.warning.primary }]}>
+              {scan?.gatekeeperConfidence != null
+                ? `${(scan.gatekeeperConfidence > 1 ? scan.gatekeeperConfidence : scan.gatekeeperConfidence * 100).toFixed(1)}%`
+                : '98.0%'}
+            </Text>
+          </View>
+
+          <Text style={styles.rejectionNoticeText}>
+            VertiSense AI Stage 1 Gatekeeper filtered out this image before disease inference to prevent inaccurate agricultural diagnoses on non-crop items.
+          </Text>
+        </Card>
+      ) : (
+        <Card variant="default" padding="large" style={styles.diagnosisCard}>
+          <View style={styles.diagnosisHeaderRow}>
+            <View>
+              <Text style={styles.sectionLabel}>Identified Condition</Text>
+              <Text style={styles.diseaseTitle}>{scan?.diseaseName || 'Healthy'}</Text>
+            </View>
+            <Badge
+              status={isHealthy ? 'healthy' : isUncertain ? 'warning' : 'critical'}
+              label={isHealthy ? 'Healthy' : isUncertain ? 'Uncertain' : 'Disease Detected'}
+              size="medium"
+            />
+          </View>
+
+          {/* Confidence Row */}
+          <View style={styles.confidenceRow}>
+            <Text style={styles.confidenceLabel}>Confidence Score</Text>
+            <Text style={[styles.confidenceValue, { color: getStatusColor() }]}>
+              {confidence.toFixed(1)}%
+            </Text>
+          </View>
+
+          {/* Progress Bar */}
+          <View style={styles.progressBarTrack}>
+            <View
+              style={[
+                styles.progressBarFill,
+                {
+                  width: `${Math.min(100, Math.max(5, confidence))}%`,
+                  backgroundColor: getStatusColor(),
+                },
+              ]}
+            />
+          </View>
+        </Card>
       )}
 
-      {/* Disease Diagnosis Overview Card */}
-      <Card variant="default" padding="large" style={styles.diagnosisCard}>
-        <View style={styles.diagnosisHeaderRow}>
-          <View>
-            <Text style={styles.sectionLabel}>Identified Condition</Text>
-            <Text style={styles.diseaseTitle}>{scan?.diseaseName || 'Healthy'}</Text>
-          </View>
-          <Badge
-            status={isHealthy ? 'healthy' : isUncertain ? 'warning' : 'critical'}
-            label={isHealthy ? 'Healthy' : isUncertain ? 'Uncertain' : 'Disease Detected'}
-            size="medium"
-          />
-        </View>
-
-        {/* Confidence Row */}
-        <View style={styles.confidenceRow}>
-          <Text style={styles.confidenceLabel}>Confidence Score</Text>
-          <Text style={[styles.confidenceValue, { color: getStatusColor() }]}>
-            {confidence.toFixed(1)}%
-          </Text>
-        </View>
-
-        {/* Progress Bar */}
-        <View style={styles.progressBarTrack}>
-          <View
-            style={[
-              styles.progressBarFill,
-              {
-                width: `${Math.min(100, Math.max(5, confidence))}%`,
-                backgroundColor: getStatusColor(),
-              },
-            ]}
-          />
-        </View>
-      </Card>
-
-      {/* Top Multi-Class Predictions (if available) */}
-      {topPredictions.length > 0 && (
+      {/* Top Multi-Class Predictions (only when diagnosed and available) */}
+      {!isRejected && topPredictions.length > 0 && (
         <Card variant="default" padding="large" style={styles.predictionsCard}>
           <Text style={styles.recHeading}>Multi-Class Probabilities</Text>
           <Text style={styles.predictionsSubtitle}>
@@ -223,11 +278,17 @@ export default function AIScanResultScreen() {
         </Card>
       )}
 
-      {/* Agronomic Recommendations Section */}
+      {/* Agronomic Recommendations Section or Foliage Capture Guidance */}
       <Card variant="default" padding="large" style={styles.recommendationsCard}>
         <View style={styles.recHeaderRow}>
-          <Ionicons name="shield-checkmark-outline" size={20} color={colors.primary} />
-          <Text style={styles.recHeading}>Agronomic Recommendations</Text>
+          <Ionicons
+            name={isRejected ? 'information-circle-outline' : 'shield-checkmark-outline'}
+            size={20}
+            color={colors.primary}
+          />
+          <Text style={styles.recHeading}>
+            {isRejected ? 'Foliage Capture Guidance' : 'Agronomic Recommendations'}
+          </Text>
         </View>
 
         {recommendations.map((item, index) => (
@@ -241,7 +302,7 @@ export default function AIScanResultScreen() {
       {/* Bottom Action Buttons */}
       <View style={styles.buttonWrapper}>
         <Button
-          title="Scan Another Plant"
+          title={isRejected ? 'Retake Leaf Photo' : 'Scan Another Plant'}
           onPress={() => router.push('/ai/camera')}
           variant="primary"
           fullWidth
@@ -331,6 +392,41 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.status.warning.text,
     lineHeight: 17,
+  },
+  rejectionCard: {
+    flexDirection: 'row',
+    backgroundColor: colors.status.warning.background,
+    borderColor: colors.status.warning.border,
+    borderWidth: 1.5,
+    borderRadius: radii.lg,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  rejectionIconWrapper: {
+    marginTop: 2,
+  },
+  rejectionContent: {
+    flex: 1,
+  },
+  rejectionTitle: {
+    fontSize: 15,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.status.warning.text,
+    marginBottom: 4,
+  },
+  rejectionDescription: {
+    fontSize: 13,
+    color: colors.status.warning.text,
+    lineHeight: 18,
+  },
+  rejectionNoticeText: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    lineHeight: 18,
+    marginTop: spacing.sm,
+    fontStyle: 'italic',
   },
   diagnosisCard: {
     borderRadius: radii.huge,

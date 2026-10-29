@@ -23,6 +23,10 @@ class AIScan(SchemaBase):
     imageUrl: str
     timestamp: str
     recommendations: List[str] = []
+    isLeaf: bool = Field(default=True, alias="isLeaf")
+    status: Optional[str] = Field(default="diagnosed", alias="status")
+    rejectionReason: Optional[str] = Field(default=None, alias="rejectionReason")
+    gatekeeperConfidence: Optional[float] = Field(default=None, alias="gatekeeperConfidence")
 
 
 class ScanDiagnosisResponse(AIScan):
@@ -33,6 +37,10 @@ class ScanDiagnosisResponse(AIScan):
     uncertaintyMessage: Optional[str] = None
     topPredictions: List[PredictionDetail] = []
     thresholdApplied: float = 0.60
+    isLeaf: bool = Field(default=True, alias="isLeaf")
+    status: Optional[str] = Field(default="diagnosed", alias="status")
+    rejectionReason: Optional[str] = Field(default=None, alias="rejectionReason")
+    gatekeeperConfidence: Optional[float] = Field(default=None, alias="gatekeeperConfidence")
 
 
 class ScanDiagnoseJsonRequest(SchemaBase):

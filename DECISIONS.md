@@ -1020,6 +1020,33 @@ Evaluated using `scripts/evaluate_classifier.py` on checkpoint `models/mobilenet
 
 ---
 
+### ADR-021: Two-Stage Inference Pipeline Integration & Non-Leaf Rejection Engine (Phase 4)
+- **Decision ID:** `ADR-021`
+- **Date/Time:** 2026-10-30T04:55:00+05:30
+- **Status:** **VALIDATED & INTEGRATED IN PRODUCTION PIPELINE**
+- **Context:**
+  Following Phase 3 training and evaluation of the binary leaf gatekeeper checkpoint (`models/mobilenet_v3_small_leaf_gatekeeper.pth`), Phase 4 mandated integrating a two-stage inference pipeline into the FastAPI backend (`backend/app/services/ai_service.py`) and mobile application (`app/ai/result.tsx`, `services/aiService.ts`, `types/index.ts`).
+  The primary objective was resolving the critical defect where photographs of non-leaf objects (growers' faces, hands, nursery trays, greenhouse framing) received confident plant disease classifications (e.g. bacterial blight) by rejecting them before Stage 2 six-class inference is invoked.
+- **Architectural Architecture:**
+  1. **Stage 1 (Leaf Gatekeeper):** Evaluates input tensor against `mobilenet_v3_small_leaf_gatekeeper.pth` ($224 \times 224$ direct resize with ImageNet normalization). If $P(\text{leaf}) < \tau_{\text{gate}}$ (where $\tau_{\text{gate}} = 0.75$), the pipeline returns HTTP 200 with structured rejection payload: `isLeaf = False`, `status = "rejected"`, `rejectionReason = "non_leaf_detected"`, `plantType = "Unknown"`, `diseaseName = "Non-Leaf Object Detected"`, `confidence = 0.0`, `isHealthy = False`, `isUncertain = True`, `topPredictions = []`, `gatekeeperConfidence = round(P(non_leaf), 4)`.
+  2. **Stage 2 (6-Class Disease Classifier):** If and only if $P(\text{leaf}) \ge \tau_{\text{gate}}$, the input progresses to `mobilenet_v3_small_class_weighted.pth` for disease and crop diagnosis. Stage 2 is NEVER invoked on rejected inputs (mock call count == 0 verified).
+  3. **Fail-Closed Guarantee:** If gatekeeper checkpoint is missing or throws an inference runtime error, the service fails closed with `RuntimeError` mapped to HTTP 503 Service Unavailable, strictly preventing fallback to unvalidated disease inference.
+  4. **Singleton Model Lifecycle:** Both Stage 1 and Stage 2 models are instantiated once in memory at startup as singletons on `ai_service` (`id(ai_service.gatekeeper_model)` persistence verified).
+  5. **Mobile Client Presentation:** When `scan.isLeaf === false`, `app/ai/result.tsx` displays a dedicated botanical rejection alert card ("No Suitable Leaf Detected"), hides disease severity gauges and chemical recommendations, surfaces foliage capture guidance tips, and provides a "Retake Leaf Photo" CTA button.
+- **Empirical Validation Results:**
+  - Automated PyTest test suite: **38 passed in 11.56s** (includes `test_gatekeeper_pipeline.py`, `test_scans.py`, `test_gatekeeper_model.py`, `test_gatekeeper_dataset.py`).
+  - Real fixture verification across 6 target categories:
+    1. Healthy Coriander Leaf: `isLeaf=True`, `Coriander - Healthy`, $P(\text{leaf}) = 1.0$.
+    2. Diseased Coriander Leaf: `isLeaf=True`, `Coriander - Bacterial Blight`, $P(\text{leaf}) = 1.0$.
+    3. Human Face: `isLeaf=False`, `rejectionReason="non_leaf_detected"`, $P(\text{non_leaf}) = 0.991$, Stage 2 calls: 0.
+    4. Grower Hand: `isLeaf=False`, `rejectionReason="non_leaf_detected"`, $P(\text{non_leaf}) = 1.0$, Stage 2 calls: 0.
+    5. Nursery Tray / Pot: `isLeaf=False`, `rejectionReason="non_leaf_detected"`, $P(\text{non_leaf}) = 1.0$, Stage 2 calls: 0.
+    6. Non-Target Foliage: `isLeaf=False`, `rejectionReason="non_leaf_detected"`, $P(\text{non_leaf}) = 1.0$, Stage 2 calls: 0.
+  - TypeScript Typecheck (`npx tsc --noEmit`): **0 errors**.
+  - Git diff hygiene check (`git diff --check`): **Clean, 0 whitespace warnings**.
+
+---
+
 ## 3. Chronological Change History
 
 | Date / Time (IST) | Change ID | Files Changed | Summary of Change | Reason | Validation Status |
@@ -1050,6 +1077,7 @@ Evaluated using `scripts/evaluate_classifier.py` on checkpoint `models/mobilenet
 | 2026-10-30 03:45 | `CHG-024` | `scripts/curate_gatekeeper_dataset.py`, `scripts/validate_gatekeeper_dataset.py`, `backend/tests/test_gatekeeper_dataset.py`, `dataset_negative/`, `docs/GATEKEEPER_DATASET_CURATION_REPORT.md`, `DECISIONS.md` | Executed Phase 2 gatekeeper dataset curation; built 15-column schema, ingested 600 positive leaves, curated 41 negative objects, and enforced zero-leakage group partitioning. | Provide reproducible, legally verified dataset for Stage 1 Binary Gatekeeper model. | **CURATED & VALIDATED** (ADR-018 documented). |
 | 2026-10-30 04:10 | `CHG-025` | `scripts/curate_gatekeeper_dataset.py`, `scripts/validate_gatekeeper_dataset.py`, `backend/tests/test_gatekeeper_dataset.py`, `dataset_negative/`, `docs/GATEKEEPER_DATASET_CURATION_REPORT.md`, `DECISIONS.md` | Executed Phase 2.5 negative dataset expansion; pruned 20 invalid book scans and animal heads; expanded negatives to 154 images across 7 categories; verified zero cross-split leakage (754 total images); updated validation and pytest suites (8/8 pass); documented Phase 2.5 training readiness decision. | Expand and harden negative dataset for binary leaf gatekeeper. | **VALIDATED (Phase 2.5 Complete)** |
 | 2026-10-30 04:30 | `CHG-026` | `scripts/train_gatekeeper.py`, `backend/tests/test_gatekeeper_model.py`, `models/mobilenet_v3_small_leaf_gatekeeper.pth`, `models/*gatekeeper*`, `docs/GATEKEEPER_TRAINING_AND_EVALUATION_REPORT.md`, `DECISIONS.md` | Executed Phase 3 binary leaf gatekeeper training and evaluation; achieved 97.27% test accuracy, 100% leaf TPR (0% FRR), 85% non-leaf TNR (100% rejection on faces, hands, trays); built 6 pytest model unit tests (19/19 passing total); formulated Phase 4 integration specification. | Train and evaluate Stage 1 binary gatekeeper. | **VALIDATED (Phase 3 Complete)** |
+| 2026-10-30 04:55 | `CHG-027` | `backend/app/core/config.py`, `backend/app/schemas/scan.py`, `backend/app/models/domain.py`, `backend/app/services/ai_service.py`, `backend/tests/test_gatekeeper_pipeline.py`, `backend/tests/test_scans.py`, `types/index.ts`, `services/aiService.ts`, `app/ai/result.tsx`, `DECISIONS.md`, `docs/GATEKEEPER_INTEGRATION_REPORT.md` | Integrated two-stage inference pipeline into FastAPI and mobile app; Stage 1 gatekeeper rejects non-leaf images with HTTP 200 structured payload; fail-closed on missing/corrupt weights; built 9 pytest pipeline tests (38/38 passing total); updated mobile UI to render rejection guidance banner and CTA. | Integrate Stage 1 leaf gatekeeper into FastAPI backend and mobile frontend (Phase 4). | **VALIDATED (Phase 4 Complete)** |
 
 ---
 
