@@ -1,0 +1,260 @@
+{
+  "checkpoint_name": "mobilenet_v3_small_leaf_gatekeeper.pth",
+  "test_samples": 110,
+  "leaf_test_samples": 90,
+  "non_leaf_test_samples": 20,
+  "accuracy": 0.9727,
+  "macro_precision": 0.9839,
+  "macro_recall": 0.925,
+  "macro_f1": 0.9513,
+  "leaf_tpr": 1.0,
+  "leaf_frr": 0.0,
+  "non_leaf_tnr": 0.85,
+  "non_leaf_far": 0.15,
+  "auroc": 0.9872,
+  "confusion_matrix": {
+    "tn": 17,
+    "fp": 3,
+    "fn": 0,
+    "tp": 90,
+    "matrix": [
+      [
+        17,
+        3
+      ],
+      [
+        0,
+        90
+      ]
+    ]
+  },
+  "inference_latency_ms": {
+    "mean": 10.67,
+    "std": 1.08
+  },
+  "checkpoint_size_mib": 17.64,
+  "negative_category_breakdown": {
+    "people_faces": {
+      "total": 6,
+      "correct": 6,
+      "accuracy": 100.0
+    },
+    "hands_skin": {
+      "total": 5,
+      "correct": 5,
+      "accuracy": 100.0
+    },
+    "greenhouse_infrastructure": {
+      "total": 1,
+      "correct": 0,
+      "accuracy": 0.0
+    },
+    "growing_media": {
+      "total": 4,
+      "correct": 4,
+      "accuracy": 100.0
+    },
+    "non_target_foliage": {
+      "total": 4,
+      "correct": 2,
+      "accuracy": 50.0
+    }
+  },
+  "positive_class_breakdown": {
+    "fenugreek_bacterial_blight": {
+      "total": 15,
+      "correct": 15,
+      "accuracy": 100.0
+    },
+    "coriander_bacterial_blight": {
+      "total": 15,
+      "correct": 15,
+      "accuracy": 100.0
+    },
+    "coriander_powdery_mildew": {
+      "total": 15,
+      "correct": 15,
+      "accuracy": 100.0
+    },
+    "fenugreek_cercospora_leaf_spot": {
+      "total": 15,
+      "correct": 15,
+      "accuracy": 100.0
+    },
+    "coriander_healthy": {
+      "total": 15,
+      "correct": 15,
+      "accuracy": 100.0
+    },
+    "fenugreek_healthy": {
+      "total": 15,
+      "correct": 15,
+      "accuracy": 100.0
+    }
+  },
+  "misclassifications": [
+    {
+      "image_id": "greenhouse_infrastructure_Interior_view_-_Talcott_Greenhouse_-_Mount_Holyoke_College_-_DSC04515",
+      "rel_path": "dataset_negative/raw/greenhouse_infrastructure/greenhouse_infrastructure_Interior_view_-_Talcott_Greenhouse_-_Mount_Holyoke_College_-_DSC04515.jpg",
+      "sub_category": "greenhouse_infrastructure",
+      "true_label": "non_leaf",
+      "predicted_label": "leaf",
+      "prob_leaf": 0.7359
+    },
+    {
+      "image_id": "non_target_foliage_New_monstera_leaf_with_one_hole",
+      "rel_path": "dataset_negative/raw/non_target_foliage/non_target_foliage_New_monstera_leaf_with_one_hole.jpg",
+      "sub_category": "non_target_foliage",
+      "true_label": "non_leaf",
+      "predicted_label": "leaf",
+      "prob_leaf": 0.998
+    },
+    {
+      "image_id": "non_target_foliage_Organically_grown_iceberg_lettuce_from_Gurgaon_Haryana_India",
+      "rel_path": "dataset_negative/raw/non_target_foliage/non_target_foliage_Organically_grown_iceberg_lettuce_from_Gurgaon_Haryana_India.jpg",
+      "sub_category": "non_target_foliage",
+      "true_label": "non_leaf",
+      "predicted_label": "leaf",
+      "prob_leaf": 1.0
+    }
+  ],
+  "mixed_scenes_inspection": {
+    "total_mixed": 22,
+    "predicted_leaf": 3,
+    "predicted_non_leaf": 19,
+    "predictions": [
+      {
+        "image_id": "mixed_scenes_1927_L",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_1927_L.jpg",
+        "p_leaf": 0.004,
+        "predicted": "non_leaf"
+      },
+      {
+        "image_id": "mixed_scenes_A_young_child_stands_in_a_green_backyard_happily_holding_a_garden_hose_while_watering_the_plants",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_A_young_child_stands_in_a_green_backyard_happily_holding_a_garden_hose_while_watering_the_plants.jpg",
+        "p_leaf": 0.0978,
+        "predicted": "non_leaf"
+      },
+      {
+        "image_id": "mixed_scenes_Approaching_Point_Pelee_National_Park_Leamington_Ontario_Canada_21150817804",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_Approaching_Point_Pelee_National_Park_Leamington_Ontario_Canada_21150817804.jpg",
+        "p_leaf": 0.0,
+        "predicted": "non_leaf"
+      },
+      {
+        "image_id": "mixed_scenes_Approaching_Point_Pelee_National_Park_Leamington_Ontario_Canada_21585685818",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_Approaching_Point_Pelee_National_Park_Leamington_Ontario_Canada_21585685818.jpg",
+        "p_leaf": 0.0001,
+        "predicted": "non_leaf"
+      },
+      {
+        "image_id": "mixed_scenes_Approaching_Point_Pelee_National_Park_Leamington_Ontario_Canada_21586644319",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_Approaching_Point_Pelee_National_Park_Leamington_Ontario_Canada_21586644319.jpg",
+        "p_leaf": 0.0002,
+        "predicted": "non_leaf"
+      },
+      {
+        "image_id": "mixed_scenes_Approaching_Point_Pelee_National_Park_Leamington_Ontario_Canada_21747395616",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_Approaching_Point_Pelee_National_Park_Leamington_Ontario_Canada_21747395616.jpg",
+        "p_leaf": 0.0001,
+        "predicted": "non_leaf"
+      },
+      {
+        "image_id": "mixed_scenes_Cauliflower_harvesting_-_geograph",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_Cauliflower_harvesting_-_geograph.jpg",
+        "p_leaf": 0.0,
+        "predicted": "non_leaf"
+      },
+      {
+        "image_id": "mixed_scenes_Childs_rare_flowers_vegetables_and_fruits_1899_20418704848",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_Childs_rare_flowers_vegetables_and_fruits_1899_20418704848.jpg",
+        "p_leaf": 0.0001,
+        "predicted": "non_leaf"
+      },
+      {
+        "image_id": "mixed_scenes_Edmund_Bristow_1787-1876_attributed_to_-_William_Aiton_1731_1793_Holding_a_Plant_species_of_Aitonia_in_His_Right_Hand_and_a_Hand_Lens_in_-_HO_005_-_Royal_Botanic_Gardens_Kew_Library_Art_Archives",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_Edmund_Bristow_1787-1876_attributed_to_-_William_Aiton_1731_1793_Holding_a_Plant_species_of_Aitonia_in_His_Right_Hand_and_a_Hand_Lens_in_-_HO_005_-_Royal_Botanic_Gardens_Kew_Library_Art_Archives.jpg",
+        "p_leaf": 0.0,
+        "predicted": "non_leaf"
+      },
+      {
+        "image_id": "mixed_scenes_Freshly_harvested_radishes_from_a_home_garden_held_by_a_hand_during_a_sunny_day_in_early_summer",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_Freshly_harvested_radishes_from_a_home_garden_held_by_a_hand_during_a_sunny_day_in_early_summer.jpg",
+        "p_leaf": 0.9999,
+        "predicted": "leaf"
+      },
+      {
+        "image_id": "mixed_scenes_Gardener_Holding_Heirloom_Calypso_Beans_aka_Yin_Yang",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_Gardener_Holding_Heirloom_Calypso_Beans_aka_Yin_Yang.jpg",
+        "p_leaf": 0.0121,
+        "predicted": "non_leaf"
+      },
+      {
+        "image_id": "mixed_scenes_George_H",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_George_H.jpg",
+        "p_leaf": 0.0001,
+        "predicted": "non_leaf"
+      },
+      {
+        "image_id": "mixed_scenes_Knollenfenchel_Foeniculum_vulgare_var",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_Knollenfenchel_Foeniculum_vulgare_var.jpg",
+        "p_leaf": 0.7438,
+        "predicted": "leaf"
+      },
+      {
+        "image_id": "mixed_scenes_Leamington_Ontario_21747340466",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_Leamington_Ontario_21747340466.jpg",
+        "p_leaf": 0.0,
+        "predicted": "non_leaf"
+      },
+      {
+        "image_id": "mixed_scenes_Near_Leamington_Ontario_21587565529",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_Near_Leamington_Ontario_21587565529.jpg",
+        "p_leaf": 0.0002,
+        "predicted": "non_leaf"
+      },
+      {
+        "image_id": "mixed_scenes_Person_holding_a_rooted_plant_with_soil_outdoors_in_a_garden_on_a_cloudy_day",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_Person_holding_a_rooted_plant_with_soil_outdoors_in_a_garden_on_a_cloudy_day.jpg",
+        "p_leaf": 0.9991,
+        "predicted": "leaf"
+      },
+      {
+        "image_id": "mixed_scenes_Plant_a_victory_garden",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_Plant_a_victory_garden.jpg",
+        "p_leaf": 0.011,
+        "predicted": "non_leaf"
+      },
+      {
+        "image_id": "mixed_scenes_PLANTING_A_VEGETABLE_GARDEN_IN_GARLAND_-_NARA_-_547281",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_PLANTING_A_VEGETABLE_GARDEN_IN_GARLAND_-_NARA_-_547281.jpg",
+        "p_leaf": 0.0001,
+        "predicted": "non_leaf"
+      },
+      {
+        "image_id": "mixed_scenes_Porree_Ernte_von_Hand-4-Josef_Schlaghecken",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_Porree_Ernte_von_Hand-4-Josef_Schlaghecken.jpg",
+        "p_leaf": 0.0006,
+        "predicted": "non_leaf"
+      },
+      {
+        "image_id": "mixed_scenes_Trowel_Plant_PSF",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_Trowel_Plant_PSF.jpg",
+        "p_leaf": 0.0008,
+        "predicted": "non_leaf"
+      },
+      {
+        "image_id": "mixed_scenes_Woman_holding_an_umbrella_standing_in_a_Queensland_garden_8677500438",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_Woman_holding_an_umbrella_standing_in_a_Queensland_garden_8677500438.jpg",
+        "p_leaf": 0.0013,
+        "predicted": "non_leaf"
+      },
+      {
+        "image_id": "mixed_scenes_A_young_child_stands_in_a_green_backyard_happily_holding_a_garden_hose_while_watering_the_plants",
+        "rel_path": "dataset_negative/raw/mixed_scenes/mixed_scenes_A_young_child_stands_in_a_green_backyard_happily_holding_a_garden_hose_while_watering_the_plants.jpg",
+        "p_leaf": 0.0978,
+        "predicted": "non_leaf"
+      }
+    ]
+  }
+}

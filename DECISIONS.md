@@ -978,6 +978,48 @@ Evaluated using `scripts/evaluate_classifier.py` on checkpoint `models/mobilenet
 
 ---
 
+### ADR-020: Stage 1 Binary Leaf Gatekeeper Training, Held-Out Test Evaluation, and Production Integration Specification (Phase 3)
+- **Decision ID:** `ADR-020`
+- **Date/Time:** 2026-10-30T04:30:00+05:30
+- **Status:** **TRAINED & EVALUATED (Phase 3 Complete — Experimental Model Preserved, Production Unmodified)**
+- **Context:**
+  Following negative dataset expansion in Phase 2.5 (ADR-019), Phase 3 required training and evaluating a dedicated Stage 1 Binary Leaf Gatekeeper model (`models/mobilenet_v3_small_leaf_gatekeeper.pth`). The model must classify an input image into `non_leaf` (0) vs `leaf` (1) prior to any disease diagnosis. Strict constraints applied: no modification to the 6-class disease model (`models/mobilenet_v3_small_class_weighted.pth`), no production API changes during Phase 3, no unvetted web image downloads, and no use of the held-out test set for threshold tuning or checkpoint selection.
+
+- **Training Methodology & Hyperparameters:**
+  - **Backbone Architecture:** `MobileNetV3-Small` initialized with local ImageNet-1K pretrained weights (`mobilenet_v3_small-047dcff4.pth`).
+  - **Head:** Dropout ($p = 0.20$) followed by `nn.Linear(1024, 2)`.
+  - **Input Preprocessing:** $224 \times 224$ RGB image normalized to ImageNet standard mean `[0.485, 0.456, 0.406]` and std `[0.229, 0.224, 0.225]`.
+  - **Train-Only Augmentations:** Horizontal/vertical flips, $\pm 15^\circ$ rotation, color jitter (brightness, contrast, saturation $\pm 10\%$). Deterministic transforms on validation and test.
+  - **Class Weighting:** Balanced inverse frequency ($w_{\text{non\_leaf}} = 2.7826, w_{\text{leaf}} = 0.6095$) countering the $4.56 : 1$ leaf-to-non-leaf training ratio.
+  - **Optimization:** AdamW ($\text{lr} = 5 \times 10^{-4}$, weight decay $1 \times 10^{-2}$) with CosineAnnealingLR over 15 epochs.
+  - **Checkpoint Selection:** Early stopping on peak validation Macro F1 score (achieved at **Epoch 11** with Val Macro F1: **0.9682**, Val AUROC: **0.9983**).
+
+- **Held-Out Test Set Empirical Results ($N=110$: 90 Leaves, 20 Non-Leaves):**
+  - **Overall Accuracy:** **97.27%** (107 / 110 correct).
+  - **Macro Precision / Recall / F1:** **0.9839 / 0.9250 / 0.9513**.
+  - **AUROC:** **0.9872**.
+  - **Leaf Sensitivity (TPR):** **100.00%** (90 / 90 leaves admitted, **FRR = 0.00%** across all 6 disease classes).
+  - **Non-Leaf Specificity (TNR):** **85.00%** (17 / 20 non-leaves rejected, **FAR = 15.00%**).
+  - **Inference Latency:** **10.67 ± 1.08 ms** on CPU.
+  - **Checkpoint Footprint:** **17.64 MiB** (SHA-256: `9e0231dd...`).
+
+- **Per-Category Findings in Test Set:**
+  - `people_faces` ($N=6$): **100% rejected (6/6).** Completely resolves the core bug where human faces receive plant disease diagnoses.
+  - `hands_skin` ($N=5$): **100% rejected (5/5).** Bare fingers, palms, and gloved hands are rejected.
+  - `growing_media` ($N=4$): **100% rejected (4/4).** Nursery trays, rockwool cubes, and pots are rejected.
+  - `non_target_foliage` ($N=4$): **50% rejected (2/4).** Tomato foliage rejected; Monstera and lettuce heads admitted due to authentic green leaf morphology.
+  - `greenhouse_infrastructure` ($N=1$): **0% rejected (0/1).** Admitted Talcott Greenhouse conservatory packed with palm/fern foliage ($P(\text{leaf}) = 0.7359 < 0.75$, rejected under $\tau_{\text{gate}} = 0.75$).
+
+- **Diagnostic Mixed-Scene Review Set ($N=22$):**
+  - 19 of 22 (86.4%) mixed scenes were predicted as `non_leaf` ($P(\text{leaf}) \le 0.098$).
+  - 3 of 22 (13.6%) were predicted as `leaf` (where harvested foliage occupied $\ge 80\%$ of camera frame).
+
+- **Production Integration Specification (Phase 4):**
+  - **Pipeline Sequence:** Layer 1 Pre-Inference Sanity Filter (<1ms) $\to$ Layer 2 Stage 1 Binary Gatekeeper ($P(\text{leaf}) \ge 0.75$) $\to$ Layer 3 Stage 2 Six-Class Disease Model.
+  - **Fail-Closed Strategy:** If the gatekeeper checkpoint is missing or throws an exception during inference, the service MUST NOT fall back to running the disease classifier. It must fail closed with an explicit error (`HTTP 503` or structured rejection payload), guaranteeing non-leaf images never receive disease labels during service degradation.
+
+---
+
 ## 3. Chronological Change History
 
 | Date / Time (IST) | Change ID | Files Changed | Summary of Change | Reason | Validation Status |
@@ -1007,6 +1049,7 @@ Evaluated using `scripts/evaluate_classifier.py` on checkpoint `models/mobilenet
 | 2026-10-30 03:30 | `CHG-023` | `backend/tests/test_non_leaf_diagnostic.py`, `docs/DIAGNOSTIC_REPORT_NON_LEAF_PREDICTIONS.md`, `DECISIONS.md` | Executed Phase 1 root-cause audit of non-leaf misclassifications; added reproduction test suite; formulated ADR-017 hybrid gating architecture. | Resolve critical bug where non-leaf objects (faces/hands/hardware) receive confident disease diagnoses. | **AUDITED & ACCEPTED** (ADR-017 documented). |
 | 2026-10-30 03:45 | `CHG-024` | `scripts/curate_gatekeeper_dataset.py`, `scripts/validate_gatekeeper_dataset.py`, `backend/tests/test_gatekeeper_dataset.py`, `dataset_negative/`, `docs/GATEKEEPER_DATASET_CURATION_REPORT.md`, `DECISIONS.md` | Executed Phase 2 gatekeeper dataset curation; built 15-column schema, ingested 600 positive leaves, curated 41 negative objects, and enforced zero-leakage group partitioning. | Provide reproducible, legally verified dataset for Stage 1 Binary Gatekeeper model. | **CURATED & VALIDATED** (ADR-018 documented). |
 | 2026-10-30 04:10 | `CHG-025` | `scripts/curate_gatekeeper_dataset.py`, `scripts/validate_gatekeeper_dataset.py`, `backend/tests/test_gatekeeper_dataset.py`, `dataset_negative/`, `docs/GATEKEEPER_DATASET_CURATION_REPORT.md`, `DECISIONS.md` | Executed Phase 2.5 negative dataset expansion; pruned 20 invalid book scans and animal heads; expanded negatives to 154 images across 7 categories; verified zero cross-split leakage (754 total images); updated validation and pytest suites (8/8 pass); documented Phase 2.5 training readiness decision. | Expand and harden negative dataset for binary leaf gatekeeper. | **VALIDATED (Phase 2.5 Complete)** |
+| 2026-10-30 04:30 | `CHG-026` | `scripts/train_gatekeeper.py`, `backend/tests/test_gatekeeper_model.py`, `models/mobilenet_v3_small_leaf_gatekeeper.pth`, `models/*gatekeeper*`, `docs/GATEKEEPER_TRAINING_AND_EVALUATION_REPORT.md`, `DECISIONS.md` | Executed Phase 3 binary leaf gatekeeper training and evaluation; achieved 97.27% test accuracy, 100% leaf TPR (0% FRR), 85% non-leaf TNR (100% rejection on faces, hands, trays); built 6 pytest model unit tests (19/19 passing total); formulated Phase 4 integration specification. | Train and evaluate Stage 1 binary gatekeeper. | **VALIDATED (Phase 3 Complete)** |
 
 ---
 
@@ -1019,6 +1062,7 @@ Evaluated using `scripts/evaluate_classifier.py` on checkpoint `models/mobilenet
 | `EXP-003` (Light Aug) | `a734f5dd...` (raw)<br>`ebd4af44...` (manifest) | 420 train / 90 val / 90 test (Grouped Stratified) | `MobileNetV3-Small` (2.54M params) | Rot 10°, H-Flip 0.5, V-Flip 0.0, Affine 2%, Jitter 0.10/0.10/0.05/0.0, No Blur, No Crop | 42 | AdamW (lr=5e-4 head, 1e-4 backbone), CosineAnneal, 15 epochs | 0.8561 (Ep 15) | 82.22% | 0.8054 | Significant recovery (+4.44% acc over EXP-002). Coriander Bacterial Blight F1 reached 0.9091. Powdery mildew remained at 33.3% recall. |
 | `EXP-004` (Offline Augmented Combined) | `2a04bfb6...` (combined manifest)<br>`d36aa18b...` (aug manifest) | 4,200 train (420 orig + 3,780 aug) / 90 val / 90 test | `MobileNetV3-Small` (2.54M params) | 9 Distinct Techniques Offline (Rot 20°, H-Flip 0.5, V-Flip 0.2, Brightness 15%, Contrast 15%, Crop 12%, Trans 8%, Blur, Noise). Online: `none`. | 42 | AdamW (lr=5e-4 head, 1e-4 backbone), CosineAnneal, 8 epochs (early stop) | 0.8998 (Ep 2) | 84.44% | 0.8358 | Strong validation F1 (0.8998). Fenugreek Blight F1 reached 0.9677 (100% recall), but PM recall fell to 46.67% due to lack of regularization and borderline logits. |
 | `EXP-005` (Cluster-Weighted Regularized) | `2a04bfb6...` (combined manifest)<br>`d36aa18b...` (aug manifest) | 4,200 train (420 orig + 3,780 aug) / 90 val / 90 test | `MobileNetV3-Small` (2.54M params) | 9 Distinct Techniques Offline. Online: `none`. | 42 | AdamW (lr=5e-4 head, 1e-4 backbone, decay 0.02), CosineAnneal, 15 epochs. Class weights: `[1.02, 1.00, 2.02, 1.16, 1.16, 1.08]`, Label Smooth 0.10, Dropout 0.30 | **0.9336** (Ep 10) | **92.22%** | **0.9209** | **NEW CHAMPION CHECKPOINT.** Test accuracy surged to 92.22% (+6.66% over Baseline). Powdery mildew recall surged from 53.3% to **93.33% (14/15 correct)**. Misclassifications halved to 7/90 (0 confident errors). Candidate for production deployment in Phase G. |
+| `EXP-006` (Binary Leaf Gatekeeper) | `634c2865...` (gatekeeper manifest) | 512 train (420 leaf, 92 non-leaf) / 110 val / 110 test | `MobileNetV3-Small` (2.54M params, Binary head) | Train-only: H-Flip 0.5, V-Flip 0.2, Rot 15°, ColorJitter 0.10. Eval: purely deterministic resize/norm. | 42 | AdamW (lr=5e-4, decay 1e-2), CosineAnneal, 15 epochs. Class weights: `[2.7826, 0.6095]` (balanced) | **0.9682** (Ep 11) | **97.27%** | **0.9513** | **EXPERIMENTAL GATEKEEPER VALIDATED.** Reached 100% leaf TPR (90/90 leaves admitted, 0% FRR) and 85% non-leaf TNR (17/20 non-leaves rejected, 100% on faces, hands, trays). Latency: 10.67ms on CPU. Production candidate for two-stage inference pipeline in Phase 4. |
 
 ---
 

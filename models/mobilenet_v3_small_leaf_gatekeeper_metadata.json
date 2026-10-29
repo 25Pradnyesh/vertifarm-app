@@ -1,0 +1,65 @@
+{
+  "checkpoint_name": "mobilenet_v3_small_leaf_gatekeeper.pth",
+  "checkpoint_sha256": "9e0231ddd3e0fad0b371d917fe1dc8ffdcc5be6394397bc86e0b1f6a6fab15a1",
+  "manifest_sha256": "634c2865303e2d9cd2e69b6fc297dae57d294c2a8514d01e6ef56024aef3d3bc",
+  "model_architecture": "mobilenet_v3_small",
+  "num_classes": 2,
+  "class_mapping": {
+    "non_leaf": 0,
+    "leaf": 1
+  },
+  "inverse_class_mapping": {
+    "0": "non_leaf",
+    "1": "leaf"
+  },
+  "hyperparameters": {
+    "epochs": 15,
+    "best_epoch": 11,
+    "batch_size": 32,
+    "learning_rate": 0.0005,
+    "weight_decay": 0.01,
+    "dropout": 0.2,
+    "class_weights": [
+      2.7826087474823,
+      0.6095238327980042
+    ],
+    "optimizer": "AdamW",
+    "lr_schedule": "CosineAnnealingLR",
+    "seed": 42,
+    "patience": 5
+  },
+  "dataset_summary": {
+    "train_samples": 512,
+    "val_samples": 110,
+    "leaf_train": 420,
+    "non_leaf_train": 92,
+    "leaf_val": 90,
+    "non_leaf_val": 20
+  },
+  "best_val_metrics": {
+    "loss": 0.1173,
+    "accuracy": 0.9818,
+    "macro_f1": 0.9682,
+    "leaf_tpr": 1.0,
+    "non_leaf_tnr": 0.9,
+    "auroc": 0.9983,
+    "confusion_matrix": {
+      "tn": 18,
+      "fp": 2,
+      "fn": 0,
+      "tp": 90,
+      "matrix": [
+        [
+          18,
+          2
+        ],
+        [
+          0,
+          90
+        ]
+      ]
+    }
+  },
+  "training_duration_s": 180.37,
+  "torch_version": "2.14.0+cpu"
+}
