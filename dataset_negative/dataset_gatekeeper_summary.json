@@ -1,25 +1,25 @@
 {
-  "total_images": 641,
+  "total_images": 754,
   "leaf_count": 600,
-  "non_leaf_count": 41,
+  "non_leaf_count": 154,
   "splits": {
-    "train": 444,
-    "val": 95,
-    "test": 96,
-    "review_heldout": 6
+    "train": 512,
+    "val": 110,
+    "test": 110,
+    "review_heldout": 22
   },
   "review_status": {
-    "verified": 635,
-    "ambiguous_or_mixed": 6
+    "verified": 732,
+    "ambiguous_or_mixed": 22
   },
   "negative_categories": {
-    "people_faces": 6,
-    "hands_skin": 5,
-    "greenhouse_infrastructure": 6,
-    "growing_media": 6,
-    "ambient_backgrounds": 6,
-    "non_target_foliage": 6,
-    "mixed_scenes": 6
+    "people_faces": 22,
+    "hands_skin": 22,
+    "greenhouse_infrastructure": 22,
+    "growing_media": 22,
+    "ambient_backgrounds": 22,
+    "non_target_foliage": 22,
+    "mixed_scenes": 22
   },
   "positive_subcategories": {
     "coriander_bacterial_blight": 100,
@@ -29,5 +29,5 @@
     "fenugreek_cercospora_leaf_spot": 100,
     "fenugreek_healthy": 100
   },
-  "manifest_sha256": "99afeecd923c99841547f618e857f4eb7d91e9b811d87f93ff06fb117ba0bf48"
+  "manifest_sha256": "634c2865303e2d9cd2e69b6fc297dae57d294c2a8514d01e6ef56024aef3d3bc"
 }

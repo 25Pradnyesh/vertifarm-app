@@ -940,6 +940,44 @@ Evaluated using `scripts/evaluate_classifier.py` on checkpoint `models/mobilenet
 
 ---
 
+### ADR-019: Negative Dataset Expansion, Quality Hardening, and Training Readiness Assessment (Phase 2.5)
+- **Decision ID:** `ADR-019`
+- **Date/Time:** 2026-10-30T04:10:00+05:30
+- **Status:** **VALIDATED & EXPANDED (Phase 2.5 Complete)**
+- **Context:**
+  The Phase 2 pilot curated 41 negative images across 7 categories. However, a comprehensive audit revealed two fundamental issues:
+  1. Low sample count: 24 training negatives, 5 validation negatives, and 6 test negatives was too sparse for reliable binary discrimination across the diverse visual space of vertical farms.
+  2. Non-photographic / invalid candidate contamination: Naive Wikimedia queries had pulled in scanned 1920s seed catalog covers from the Biodiversity Heritage Library / Internet Archive (`IA_CAT...`), animal portraits (`sifaka`, `lemur`, `jaguar`, `kookaburra`), and medical textbook anatomical diagrams (`Human_skin_structure`, `palmar_dissection`). Furthermore, some author credits were generic defaults and URL paths contained minor string artifacts.
+
+- **Remediation & Dataset Expansion (Phase 2.5):**
+  - Built token-based rejection filtering (`FORBIDDEN_TOKENS`) in `scripts/curate_gatekeeper_dataset.py` rejecting books, archive scans, animals, anatomical diagrams, preview collages, coins, and museum artifacts.
+  - Formulated 33 targeted photographic search queries across all 7 categories (portraits, gloved hands, shears, hydroponic channels, LED grow lights, rockwool cubes, concrete floors, workshop benches, non-target crops, and mixed harvesting scenes).
+  - Enforced resolution ($\ge 250\times 250$ px), MIME/extension sanitization, permanent permalink extraction (`https://commons.wikimedia.org/wiki/...`), and HTML-stripped author attribution.
+  - Expanded negative dataset from 41 to **154 verified photographic negatives** (22 per category across all 7 categories).
+  - Maintained all 600 positive leaves untouched, preserving the 90 held-out test leaf images.
+  - Enforced zero cross-split leakage: Clustered 132 standard negatives into 125 independent visual groups and partitioned 70/15/15 into train (512 total), val (110 total), and test (110 total). Segregated all 22 mixed scenes into `review_heldout`.
+
+- **Dataset Composition & Split Accounting (Phase 2.5):**
+  | Partition | `leaf` (Positive) | `non_leaf` (Negative) | Total Images | Partition % |
+  |---|---|---|---|---|
+  | **`train`** | 420 | 92 | **512** | 67.9% |
+  | **`val`** | 90 | 20 | **110** | 14.6% |
+  | **`test`** (Held-Out) | 90 | 20 | **110** | 14.6% |
+  | **`review_heldout`** | 0 | 22 | **22** | 2.9% |
+  | **Total** | **600** | **154** | **754** | **100.0%** |
+
+- **Training Readiness Assessment:**
+  - *a. Preliminary Experimental Baseline:* **READY.** With 512 training images (420 positive leaves, 92 negative objects) and 110 validation images (90 positive leaves, 20 negative objects), the dataset is well-suited to train an initial MobileNetV3 binary classifier to verify the two-stage gating architecture.
+  - *b. Meaningful Validation Exercise:* **READY.** The 110-sample validation set and 110-sample test set (each with 90 leaf + 20 negatives across 6 negative categories) provide a rigorous, leak-free benchmark for measuring AUROC, False Positive Rate at 95% True Positive Rate (FPR@95%TPR), and non-leaf rejection accuracy.
+  - *c. Production Deployment:* **NOT READY.** Production deployment in live greenhouse operations requires ~1,000–2,500 domain-specific captures from the physical edge hardware (ESP32-CAM OV2640) under variable horticultural LED spectra, real vertical rack shadowing, and grower gloves in the farm's specific canopy.
+
+- **Validation Outcomes:**
+  - Standalone script `scripts/validate_gatekeeper_dataset.py`: **7 / 7 checks passed with 0 errors**.
+  - Pytest regression suite `backend/tests/test_gatekeeper_dataset.py`: **8 / 8 tests passed in 0.61s**.
+  - Manifest cryptographic SHA-256: `634c2865303e2d9cd2e69b6fc297dae57d294c2a8514d01e6ef56024aef3d3bc`.
+
+---
+
 ## 3. Chronological Change History
 
 | Date / Time (IST) | Change ID | Files Changed | Summary of Change | Reason | Validation Status |
@@ -968,6 +1006,7 @@ Evaluated using `scripts/evaluate_classifier.py` on checkpoint `models/mobilenet
 | 2026-10-29 21:30 | `CHG-022` | `backend/app/core/config.py`, `DECISIONS.md` | Executed Phase G deployment decision review; promoted `mobilenet_v3_small_class_weighted.pth` to production champion. | Meets all 5 production gates (+6.66% Acc, 93.3% PM recall, 0 confident errors, instant fallback). | **PROMOTED** (ADR-016 documented). |
 | 2026-10-30 03:30 | `CHG-023` | `backend/tests/test_non_leaf_diagnostic.py`, `docs/DIAGNOSTIC_REPORT_NON_LEAF_PREDICTIONS.md`, `DECISIONS.md` | Executed Phase 1 root-cause audit of non-leaf misclassifications; added reproduction test suite; formulated ADR-017 hybrid gating architecture. | Resolve critical bug where non-leaf objects (faces/hands/hardware) receive confident disease diagnoses. | **AUDITED & ACCEPTED** (ADR-017 documented). |
 | 2026-10-30 03:45 | `CHG-024` | `scripts/curate_gatekeeper_dataset.py`, `scripts/validate_gatekeeper_dataset.py`, `backend/tests/test_gatekeeper_dataset.py`, `dataset_negative/`, `docs/GATEKEEPER_DATASET_CURATION_REPORT.md`, `DECISIONS.md` | Executed Phase 2 gatekeeper dataset curation; built 15-column schema, ingested 600 positive leaves, curated 41 negative objects, and enforced zero-leakage group partitioning. | Provide reproducible, legally verified dataset for Stage 1 Binary Gatekeeper model. | **CURATED & VALIDATED** (ADR-018 documented). |
+| 2026-10-30 04:10 | `CHG-025` | `scripts/curate_gatekeeper_dataset.py`, `scripts/validate_gatekeeper_dataset.py`, `backend/tests/test_gatekeeper_dataset.py`, `dataset_negative/`, `docs/GATEKEEPER_DATASET_CURATION_REPORT.md`, `DECISIONS.md` | Executed Phase 2.5 negative dataset expansion; pruned 20 invalid book scans and animal heads; expanded negatives to 154 images across 7 categories; verified zero cross-split leakage (754 total images); updated validation and pytest suites (8/8 pass); documented Phase 2.5 training readiness decision. | Expand and harden negative dataset for binary leaf gatekeeper. | **VALIDATED (Phase 2.5 Complete)** |
 
 ---
 

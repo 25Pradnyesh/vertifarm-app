@@ -98,3 +98,36 @@ def test_licenses_and_provenance_documented(gatekeeper_manifest):
         assert len(r["license"].strip()) > 0, f"Missing license for {r['image_id']}"
         assert len(r["author_credit"].strip()) > 0, f"Missing author for {r['image_id']}"
         assert len(r["source_url"].strip()) > 0, f"Missing source URL for {r['image_id']}"
+
+
+def test_negative_dataset_expansion_and_categories(gatekeeper_manifest):
+    """Verify Phase 2.5 negative dataset expansion and 7-category representation."""
+    negs = [r for r in gatekeeper_manifest if r["label"] == "non_leaf"]
+    assert len(negs) >= 100, f"Expected at least 100 negative images in Phase 2.5, found {len(negs)}"
+
+    expected_categories = {
+        "people_faces", "hands_skin", "greenhouse_infrastructure",
+        "growing_media", "ambient_backgrounds", "non_target_foliage", "mixed_scenes",
+    }
+    cat_counts = {cat: sum(1 for r in negs if r["sub_category"] == cat) for cat in expected_categories}
+    for cat, count in cat_counts.items():
+        assert count >= 15, f"Category '{cat}' underrepresented: expected >= 15, found {count}"
+
+
+def test_positive_leaves_and_held_out_test_preserved(gatekeeper_manifest):
+    """Verify all 600 positive leaves and exactly 90 held-out test leaves are preserved."""
+    leaves = [r for r in gatekeeper_manifest if r["label"] == "leaf"]
+    assert len(leaves) == 600, f"Expected 600 positive leaf images, found {len(leaves)}"
+
+    # Check 6 plant disease subcategories
+    classes = [
+        "coriander_bacterial_blight", "coriander_healthy", "coriander_powdery_mildew",
+        "fenugreek_bacterial_blight", "fenugreek_cercospora_leaf_spot", "fenugreek_healthy",
+    ]
+    for c in classes:
+        cnt = sum(1 for r in leaves if r["sub_category"] == c)
+        assert cnt == 100, f"Class {c} count mismatch: expected 100, found {cnt}"
+
+    # Verify held-out test partition untouched
+    test_leaves = [r for r in leaves if r["split"] == "test"]
+    assert len(test_leaves) == 90, f"Held-out test leaf partition modified: expected 90, found {len(test_leaves)}"

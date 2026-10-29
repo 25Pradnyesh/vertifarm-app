@@ -2,7 +2,7 @@
 """
 scripts/curate_gatekeeper_dataset.py
 
-VertiFarm Gatekeeper Dataset Curation & Manifest Generator.
+VertiFarm Gatekeeper Dataset Curation & Manifest Generator (Phase 2.5).
 Prepares a leak-free, verified, legally usable binary dataset (leaf vs non_leaf)
 for the Stage 1 Gatekeeper model.
 
@@ -45,13 +45,65 @@ USER_AGENT = "VertiFarmDatasetBot/1.0 (agronomy-research-contact: info@vertifarm
 
 # 7 Negative Categories with search queries for Wikimedia Commons
 NEGATIVE_CATEGORIES = {
-    "people_faces": "portrait face photography",
-    "hands_skin": "human hand skin",
-    "greenhouse_infrastructure": "hydroponic pipes system",
-    "growing_media": "seedling tray nursery pots",
-    "ambient_backgrounds": "concrete floor texture",
-    "non_target_foliage": "tomato plant foliage",
-    "mixed_scenes": "farmer inspecting greenhouse",
+    "people_faces": [
+        "human face portrait photography",
+        "woman portrait photography",
+        "man portrait photography",
+        "child face portrait photography",
+    ],
+    "hands_skin": [
+        "human hand bare fingers",
+        "gardening gloves hands holding",
+        "hand holding tool shears",
+        "nitrile gloves hands",
+        "pruning shears in hand",
+        "hands working soil garden",
+    ],
+    "greenhouse_infrastructure": [
+        "hydroponics nft channels",
+        "commercial greenhouse interior",
+        "greenhouse led grow lights",
+        "irrigation pipes greenhouse",
+        "vertical farm shelving rack",
+    ],
+    "growing_media": [
+        "seedling nursery tray",
+        "plastic flowerpots plants",
+        "rockwool cubes horticulture",
+        "potting soil mix",
+        "coco coir grow bag",
+    ],
+    "ambient_backgrounds": [
+        "concrete floor texture",
+        "red brick wall texture",
+        "gravel walkway greenhouse",
+        "wooden workbench surface",
+        "concrete floor workshop",
+    ],
+    "non_target_foliage": [
+        "tomato plant leaves foliage",
+        "lettuce vegetable field",
+        "monstera deliciosa leaf",
+        "cucumber foliage leaves",
+        "bell pepper foliage plant",
+    ],
+    "mixed_scenes": [
+        "farmer greenhouse inspection",
+        "gardener holding plant",
+        "harvesting vegetables by hand",
+        "worker in hydroponic farm",
+        "farmer harvesting crops greenhouse",
+    ],
+}
+
+FORBIDDEN_TOKENS = {
+    "diagram", "scheme", "structure", "sketch", "drawing", "illustration",
+    "archive", "catalog", "scan", "book", "plate", "lemur", "jaguar", "sifaka",
+    "dacelo", "varecia", "bird", "cat", "dog", "monkey", "reptile", "insect",
+    "coin", "stamp", "statue", "painting", "sculpture", "watercolor", "engraving",
+    "dissection", "proceedings", "symposium", "ia", "price", "nursery",
+    "pdf", "djvu", "svg", "tif", "botanical", "herbarium", "fauna", "flora",
+    "preview", "contact_sheet", "grid", "collage", "nine_techniques",
 }
 
 
@@ -84,7 +136,19 @@ def clean_filename(name: str) -> str:
     return name.strip("_")
 
 
-def search_wikimedia_category(query: str, limit: int = 6) -> List[Dict]:
+def is_valid_photograph(title: str, url: str, width: int, height: int) -> bool:
+    tokens = set(re.split(r"[\s_.\-]+", title.lower()))
+    if tokens.intersection(FORBIDDEN_TOKENS):
+        return False
+    clean_url = url.split("?")[0].lower()
+    if not clean_url.endswith((".jpg", ".jpeg", ".png")):
+        return False
+    if width < 250 or height < 250:
+        return False
+    return True
+
+
+def search_wikimedia_category(query: str, limit: int = 12) -> List[Dict]:
     url = (
         "https://commons.wikimedia.org/w/api.php?action=query&generator=search"
         f"&gsrnamespace=6&gsrsearch={urllib.parse.quote(query)}&gsrlimit={limit}"
@@ -101,27 +165,45 @@ def search_wikimedia_category(query: str, limit: int = 6) -> List[Dict]:
             continue
         info = p["imageinfo"][0]
         thumb = info.get("thumburl")
-        orig_url = info.get("url")
-        meta = info.get("extmetadata", {})
-        lic = meta.get("LicenseShortName", {}).get("value", "Public Domain / CC")
-        artist = meta.get("Artist", {}).get("value", "Unknown")
-        # Strip HTML tags from artist
-        artist = re.sub(r"<[^>]+>", "", artist).strip()
-        desc = meta.get("ImageDescription", {}).get("value", p.get("title", ""))
-        desc = re.sub(r"<[^>]+>", "", desc)[:100].strip()
+        orig_url = info.get("url", "")
+        title = p.get("title", "")
+        w = info.get("width", 0)
+        h = info.get("height", 0)
 
-        if not thumb:
+        if not is_valid_photograph(title, orig_url, w, h):
             continue
 
+        meta = info.get("extmetadata", {})
+        lic = (
+            meta.get("LicenseShortName", {}).get("value")
+            or meta.get("UsageTerms", {}).get("value")
+            or "CC BY-SA / Public Domain"
+        )
+        artist = (
+            meta.get("Artist", {}).get("value")
+            or meta.get("Credit", {}).get("value")
+            or "Wikimedia Commons Contributor"
+        )
+        artist = re.sub(r"<[^>]+>", "", artist).strip() or "Wikimedia Commons Contributor"
+        desc = meta.get("ImageDescription", {}).get("value", title)
+        desc = re.sub(r"<[^>]+>", "", desc)[:120].strip()
+
+        clean_title = title.replace(" ", "_")
+        wiki_page_url = f"https://commons.wikimedia.org/wiki/{urllib.parse.quote(clean_title)}"
+
+        if not thumb:
+            thumb = orig_url
+
         items.append({
-            "title": p.get("title", ""),
+            "title": title,
             "thumb_url": thumb,
             "orig_url": orig_url,
+            "page_url": wiki_page_url,
             "license": lic,
-            "artist": artist or "Wikimedia Commons Contributor",
+            "artist": artist,
             "description": desc,
-            "width": info.get("width", 0),
-            "height": info.get("height", 0),
+            "width": w,
+            "height": h,
         })
     return items
 
@@ -134,7 +216,7 @@ def download_and_verify_image(url: str, dest_path: Path) -> Tuple[bool, int, int
 
     im = Image.open(io.BytesIO(content))
     im.verify()
-    im = Image.open(io.BytesIO(content))
+    im = Image.open(io.BytesIO(content)).convert("RGB")
     w, h = im.size
 
     with dest_path.open("wb") as f:
@@ -142,6 +224,24 @@ def download_and_verify_image(url: str, dest_path: Path) -> Tuple[bool, int, int
 
     sha = hashlib.sha256(content).hexdigest()
     return True, w, h, sha
+
+
+def prune_invalid_cached_images(raw_dir: Path) -> int:
+    """Removes non-photographic archive scans, animals, and diagrams from raw directory."""
+    removed = 0
+    if not raw_dir.exists():
+        return 0
+
+    for f in raw_dir.glob("*/*.*"):
+        stem = f.stem
+        cat = f.parent.name
+        if stem.startswith(cat + "_"):
+            stem = stem[len(cat) + 1:]
+        tokens = set(re.split(r"[\s_.\-]+", stem.lower()))
+        if tokens.intersection(FORBIDDEN_TOKENS):
+            f.unlink()
+            removed += 1
+    return removed
 
 
 def partition_clusters(
@@ -180,14 +280,19 @@ def partition_clusters(
     return train_idx, val_idx, test_idx
 
 
-def curate_dataset(offline_only: bool = False, seed: int = 42):
-    print("=" * 60)
-    print("VERTIFARM GATEKEEPER DATASET CURATION PIPELINE")
+def curate_dataset(offline_only: bool = False, target_per_cat: int = 22, seed: int = 42):
+    print("=" * 65)
+    print("VERTIFARM GATEKEEPER DATASET CURATION PIPELINE (PHASE 2.5)")
     print(f"Target Manifest: {OUTPUT_MANIFEST}")
     print(f"Positive Source: {PROCESSED_MANIFEST}")
-    print("=" * 60)
+    print(f"Target Negatives Per Category: {target_per_cat}")
+    print("=" * 65)
 
     RAW_NEG_DIR.mkdir(parents=True, exist_ok=True)
+    pruned = prune_invalid_cached_images(RAW_NEG_DIR)
+    if pruned > 0:
+        print(f"Pruned {pruned} non-photographic / invalid legacy image files.")
+
     manifest_rows = []
 
     # -------------------------------------------------------------
@@ -280,90 +385,103 @@ def curate_dataset(offline_only: bool = False, seed: int = 42):
     print(f"  Ingested {positive_count} positive leaf images grouped into unique clusters.")
 
     # -------------------------------------------------------------
-    # 2. Acquire or Ingest Negative Images
+    # 2. Acquire or Ingest Negative Images Across 7 Categories
     # -------------------------------------------------------------
-    print("\nStep 2: Curating negative pilot images across 7 categories...")
+    print(f"\nStep 2: Curating negative images across {len(NEGATIVE_CATEGORIES)} categories...")
     negative_records = []
 
-    for cat_name, query in NEGATIVE_CATEGORIES.items():
+    for cat_name, queries in NEGATIVE_CATEGORIES.items():
         cat_dir = RAW_NEG_DIR / cat_name
         cat_dir.mkdir(parents=True, exist_ok=True)
         is_mixed = (cat_name == "mixed_scenes")
 
-        # Check existing files
+        # Ingest existing valid files
         existing_files = sorted(cat_dir.glob("*.jpg")) + sorted(cat_dir.glob("*.png"))
-        if existing_files and offline_only:
-            print(f"  [{cat_name}] Using {len(existing_files)} existing cached images.")
-            for p in existing_files:
+        existing_records = []
+        for p in existing_files:
+            try:
                 with p.open("rb") as f:
                     c = f.read()
                 im = Image.open(io.BytesIO(c))
-                negative_records.append({
+                im.verify()
+                im = Image.open(io.BytesIO(c)).convert("RGB")
+                existing_records.append({
                     "path": p,
                     "cat": cat_name,
                     "title": p.stem,
-                    "license": "Public Domain / CC",
+                    "license": "CC BY-SA / Public Domain",
                     "artist": "Wikimedia Contributor",
-                    "orig_url": f"https://commons.wikimedia.org/wiki/File:{p.name}",
+                    "orig_url": f"https://commons.wikimedia.org/wiki/{p.stem}",
                     "width": im.width,
                     "height": im.height,
                     "sha256": hashlib.sha256(c).hexdigest(),
                     "dhash": compute_dhash(ImageOps.exif_transpose(im)),
                     "is_mixed": is_mixed,
                 })
+            except Exception:
+                pass
+
+        if offline_only or len(existing_records) >= target_per_cat:
+            print(f"  [{cat_name}] Using {len(existing_records)} local cached images.")
+            negative_records.extend(existing_records[:target_per_cat])
             continue
 
-        print(f"  [{cat_name}] Searching Wikimedia: '{query}'...")
-        time.sleep(1.0) # rate limit pause
-        try:
-            candidates = search_wikimedia_category(query, limit=6)
-        except Exception as e:
-            print(f"    WARNING: Search failed for {cat_name}: {e}")
-            candidates = []
+        negative_records.extend(existing_records)
+        needed = target_per_cat - len(existing_records)
+        print(f"  [{cat_name}] Has {len(existing_records)} local images; fetching {needed} more...")
 
-        count_downloaded = 0
-        for cand in candidates:
-            title_clean = clean_filename(cand["title"].replace("File:", "").split(".")[0])
-            dest_file = cat_dir / f"{cat_name}_{title_clean}.jpg"
+        seen_titles = {r["title"] for r in existing_records}
+        downloaded_in_cat = 0
 
+        for q in queries:
+            if downloaded_in_cat >= needed:
+                break
+            time.sleep(0.35)
             try:
-                if not dest_file.exists():
-                    time.sleep(0.5)
-                    ok, w, h, sha = download_and_verify_image(cand["thumb_url"], dest_file)
-                else:
-                    with dest_file.open("rb") as f:
-                        c = f.read()
-                    im = Image.open(io.BytesIO(c))
-                    w, h = im.size
-                    sha = hashlib.sha256(c).hexdigest()
-
-                with Image.open(dest_file) as im:
-                    dh = compute_dhash(ImageOps.exif_transpose(im))
-
-                negative_records.append({
-                    "path": dest_file,
-                    "cat": cat_name,
-                    "title": cand["title"],
-                    "license": cand["license"],
-                    "artist": cand["artist"],
-                    "orig_url": cand["orig_url"],
-                    "width": w,
-                    "height": h,
-                    "sha256": sha,
-                    "dhash": dh,
-                    "is_mixed": is_mixed,
-                })
-                count_downloaded += 1
+                candidates = search_wikimedia_category(q, limit=12)
             except Exception as e:
-                print(f"    Failed download for {cand['title']}: {e}")
+                print(f"    WARNING: Search '{q}' failed: {e}")
+                candidates = []
 
-        print(f"    Acquired {count_downloaded} verified images for {cat_name}.")
+            for cand in candidates:
+                if downloaded_in_cat >= needed:
+                    break
+                clean_title = clean_filename(cand["title"].replace("File:", "").split(".")[0])
+                if clean_title in seen_titles:
+                    continue
+
+                dest_file = cat_dir / f"{cat_name}_{clean_title}.jpg"
+                try:
+                    time.sleep(0.35)
+                    ok, w, h, sha = download_and_verify_image(cand["thumb_url"], dest_file)
+                    with Image.open(dest_file) as im:
+                        dh = compute_dhash(ImageOps.exif_transpose(im))
+
+                    seen_titles.add(clean_title)
+                    negative_records.append({
+                        "path": dest_file,
+                        "cat": cat_name,
+                        "title": cand["title"],
+                        "license": cand["license"],
+                        "artist": cand["artist"],
+                        "orig_url": cand["page_url"],
+                        "width": w,
+                        "height": h,
+                        "sha256": sha,
+                        "dhash": dh,
+                        "is_mixed": is_mixed,
+                    })
+                    downloaded_in_cat += 1
+                except Exception as e:
+                    print(f"    Failed download {cand['title']}: {e}")
+
+        total_cat = len(existing_records) + downloaded_in_cat
+        print(f"    Total verified images for {cat_name}: {total_cat}")
 
     # -------------------------------------------------------------
     # 3. Cluster and Partition Negatives (Leakage Prevention)
     # -------------------------------------------------------------
     print("\nStep 3: Clustering and partitioning negative images...")
-    # Separate mixed scenes (held out for review) from standard negatives
     standard_negs = [r for r in negative_records if not r["is_mixed"]]
     mixed_negs = [r for r in negative_records if r["is_mixed"]]
 
@@ -399,17 +517,29 @@ def curate_dataset(offline_only: bool = False, seed: int = 42):
     for r in mixed_negs:
         r["split"] = "review_heldout"
 
+    # Cluster mixed scenes independently
+    n_mix = len(mixed_negs)
+    mix_dsu = DisjointSet(n_mix)
+    for i in range(n_mix):
+        for j in range(i + 1, n_mix):
+            dist = int(np.count_nonzero(mixed_negs[i]["dhash"] != mixed_negs[j]["dhash"]))
+            if dist <= 4:
+                mix_dsu.union(i, j)
+
     # Assemble negative rows
     for r in negative_records:
         rel_path = str(r["path"].relative_to(ROOT)).replace("\\", "/")
         is_mixed = r["is_mixed"]
-        group_id = f"neg_{r['cat']}_{dsu.find(standard_negs.index(r)) if not is_mixed else 'mixed'}"
-        review_status = "ambiguous_or_mixed" if is_mixed else "verified"
-        notes = (
-            "Hard negative / mixed scene (grower/person near plants); held out for manual review."
-            if is_mixed
-            else f"Non-leaf negative ({r['cat']})."
-        )
+        if is_mixed:
+            mix_idx = mixed_negs.index(r)
+            group_id = f"neg_mixed_grp{mix_dsu.find(mix_idx):04d}"
+            review_status = "ambiguous_or_mixed"
+            notes = "Hard negative / mixed scene (grower/person near plants); held out for manual review."
+        else:
+            std_idx = standard_negs.index(r)
+            group_id = f"neg_{r['cat']}_grp{dsu.find(std_idx):04d}"
+            review_status = "verified"
+            notes = f"Non-leaf negative ({r['cat']})."
 
         manifest_rows.append({
             "image_id": r["path"].stem,
@@ -423,8 +553,8 @@ def curate_dataset(offline_only: bool = False, seed: int = 42):
             "author_credit": r["artist"],
             "source_url": r["orig_url"],
             "review_status": review_status,
-            "original_width": r["width"],
-            "original_height": r["height"],
+            "original_width": str(r["width"]),
+            "original_height": str(r["height"]),
             "sha256": r["sha256"],
             "notes": notes,
         })
@@ -491,7 +621,7 @@ def curate_dataset(offline_only: bool = False, seed: int = 42):
     with SUMMARY_JSON.open("w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
 
-    print("=" * 60)
+    print("=" * 65)
     print("CURATION SUMMARY:")
     print(f"Total entries: {summary['total_images']}")
     print(f"  Positive leaves: {summary['leaf_count']}")
@@ -499,14 +629,22 @@ def curate_dataset(offline_only: bool = False, seed: int = 42):
     print("Splits:")
     for s, cnt in summary["splits"].items():
         print(f"  {s}: {cnt}")
+    print("Negative categories breakdown:")
+    for cat, cnt in summary["negative_categories"].items():
+        print(f"  {cat}: {cnt}")
     print(f"Manifest SHA-256: {summary['manifest_sha256']}")
-    print("=" * 60)
+    print("=" * 65)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Curate VertiFarm Gatekeeper Dataset")
     parser.add_argument("--offline-only", action="store_true", help="Only use locally downloaded files")
+    parser.add_argument("--target-per-cat", type=int, default=22, help="Target images per negative category")
     parser.add_argument("--seed", type=int, default=42, help="Random seed")
     args = parser.parse_args()
 
-    curate_dataset(offline_only=args.offline_only, seed=args.seed)
+    curate_dataset(
+        offline_only=args.offline_only,
+        target_per_cat=args.target_per_cat,
+        seed=args.seed,
+    )

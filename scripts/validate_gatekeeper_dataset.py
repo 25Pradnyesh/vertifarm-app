@@ -185,8 +185,23 @@ def validate_gatekeeper_dataset() -> Dict[str, any]:
 
     if leaf_count != 600:
         errors.append(f"Expected 600 positive leaf images, found {leaf_count}")
-    if non_leaf_count < 30:
-        errors.append(f"Expected at least 30 non-leaf pilot images, found {non_leaf_count}")
+    if non_leaf_count < 100:
+        errors.append(f"Expected at least 100 non-leaf images for Phase 2.5, found {non_leaf_count}")
+
+    # Verify all 7 negative categories are represented with at least 15 images
+    expected_categories = {
+        "people_faces", "hands_skin", "greenhouse_infrastructure",
+        "growing_media", "ambient_backgrounds", "non_target_foliage", "mixed_scenes",
+    }
+    cat_counts = {cat: sum(1 for r in rows if r.get("sub_category") == cat) for cat in expected_categories}
+    for cat, count in cat_counts.items():
+        if count < 15:
+            errors.append(f"Negative category '{cat}' underrepresented: expected >= 15, found {count}")
+
+    # Verify held-out leaf test partition remains exactly 90 images
+    leaf_test_count = sum(1 for r in rows if r["label"] == "leaf" and r["split"] == "test")
+    if leaf_test_count != 90:
+        errors.append(f"Held-out leaf test partition modified: expected 90, found {leaf_test_count}")
 
     # 6. Provenance and License Completeness
     print("\nCheck 6: Provenance & license completeness...")
