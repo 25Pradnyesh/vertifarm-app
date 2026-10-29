@@ -885,6 +885,61 @@ Evaluated using `scripts/evaluate_classifier.py` on checkpoint `models/mobilenet
 
 ---
 
+### ADR-018: Gatekeeper Dataset Schema, Verified Negative Pilot Curation, and Zero-Leakage Group Partitioning
+- **Decision ID:** `ADR-018`
+- **Date/Time:** 2026-10-30T03:45:00+05:30
+- **Status:** **CURATED & VALIDATED (Phase 2 Complete)**
+- **Context:**
+  Following the Phase 1 diagnostic audit (ADR-017), the project required a reproducible, legally usable dataset to train and validate the Stage 1 Binary Gatekeeper (`leaf` vs `non_leaf`). The dataset must cover difficult positive leaves (chlorotic, necrotic, powdery mildew, close-up) and hard negative vertical-farm scenes (faces, hands, gloves, tools, hydroponic pipes, rockwool, non-target crops, and mixed human-plant scenes). Crucially, the existing 6-class disease dataset and its 90 held-out test samples must remain strictly untouched, and zero data leakage can occur across training, validation, and test partitions.
+
+- **Dataset Schema Specification (`dataset_negative/dataset_gatekeeper_manifest.csv`):**
+  A 15-column schema was designed and formalized:
+  1. `image_id`: Unique filename stem.
+  2. `relative_path`: Relative repository path from project root.
+  3. `label`: Binary classification target (`leaf` or `non_leaf`).
+  4. `sub_category`: Granular category (6 disease classes + 7 negative categories).
+  5. `split`: Partition assignment (`train`, `val`, `test`, `review_heldout`).
+  6. `source_group_id`: Disjoint cluster identifier ensuring duplicates remain in the same split.
+  7. `source_provenance`: Verifiable image title or dataset origin.
+  8. `license`: Explicit legal license (`Public domain`, `CC0 1.0`, `CC BY`, `CC BY-SA`, `Proprietary`).
+  9. `author_credit`: Photographer, creator, or institutional attribution.
+  10. `source_url`: Traceable web URL or repository path.
+  11. `review_status`: Review quality flag (`verified` or `ambiguous_or_mixed`).
+  12. `original_width`: Pixel width $\ge 1$.
+  13. `original_height`: Pixel height $\ge 1$.
+  14. `sha256`: Cryptographic file fingerprint.
+  15. `notes`: Contextual agronomic or visual notes.
+
+- **Dataset Composition & Split Accounting:**
+  | Partition | `leaf` (Positive) | `non_leaf` (Negative) | Total Images | Partition % |
+  |---|---|---|---|---|
+  | **`train`** | 420 | 24 | **444** | 69.3% |
+  | **`val`** | 90 | 5 | **95** | 14.8% |
+  | **`test`** (Held-Out) | 90 | 6 | **96** | 15.0% |
+  | **`review_heldout`** | 0 | 6 | **6** | 0.9% |
+  | **Total** | **600** | **41** | **641** | **100.0%** |
+
+- **Provenance & Legal Verification:**
+  - 100% of negative images were sourced from Wikimedia Commons with documented public licenses: 10 CC0 1.0 (24.4%), 8 Public Domain (19.5%), 11 CC BY (26.8%), 12 CC BY-SA (29.3%).
+  - Positive leaves (600 images) comprise the verified VertiFarm Agronomic Plant Disease Dataset.
+  - Zero unverified or untraceable web scrapes exist in the manifest.
+
+- **Leakage Prevention & Cluster Isolation:**
+  - Exact duplicate SHA-256 hashes and perceptual dHash (Hamming distance $\le 4$) were clustered into connected components via `DisjointSet`.
+  - Greedy bin packing allocated entire clusters to single splits.
+  - Verification confirmed **0 source group IDs**, **0 exact SHA-256 hashes**, and **0 near-duplicate dHash pairs** crossing train, val, or test splits.
+
+- **Mixed / Ambiguous Scene Handling:**
+  - Images containing both a grower and plants (e.g. farmer inspecting crops or hand holding harvest) are assigned `review_status = "ambiguous_or_mixed"`.
+  - To prevent accidental mislabeling or contamination, all 6 mixed scenes are assigned to `split = "review_heldout"`, strictly isolating them from automated model training.
+
+- **Validation Outcomes:**
+  - Standalone script `scripts/validate_gatekeeper_dataset.py`: **7 / 7 checks passed with 0 errors**.
+  - Pytest regression suite `backend/tests/test_gatekeeper_dataset.py`: **6 / 6 tests passed in 0.56s**.
+  - Manifest cryptographic SHA-256: `99afeecd923c99841547f618e857f4eb7d91e9b811d87f93ff06fb117ba0bf48`.
+
+---
+
 ## 3. Chronological Change History
 
 | Date / Time (IST) | Change ID | Files Changed | Summary of Change | Reason | Validation Status |
@@ -912,6 +967,7 @@ Evaluated using `scripts/evaluate_classifier.py` on checkpoint `models/mobilenet
 | 2026-10-29 20:10 | `CHG-021` | `scripts/evaluate_classifier.py`, `models/class_weighted_*`, `DECISIONS.md` | Executed Phase F evaluation on `mobilenet_v3_small_class_weighted.pth` on held-out test set ($N=90$). | Fair evaluation against baseline and augmented models under identical settings. | **RECORD PEAK** (Test Acc 92.22%, Macro F1 0.9209, PM Recall 93.33%). |
 | 2026-10-29 21:30 | `CHG-022` | `backend/app/core/config.py`, `DECISIONS.md` | Executed Phase G deployment decision review; promoted `mobilenet_v3_small_class_weighted.pth` to production champion. | Meets all 5 production gates (+6.66% Acc, 93.3% PM recall, 0 confident errors, instant fallback). | **PROMOTED** (ADR-016 documented). |
 | 2026-10-30 03:30 | `CHG-023` | `backend/tests/test_non_leaf_diagnostic.py`, `docs/DIAGNOSTIC_REPORT_NON_LEAF_PREDICTIONS.md`, `DECISIONS.md` | Executed Phase 1 root-cause audit of non-leaf misclassifications; added reproduction test suite; formulated ADR-017 hybrid gating architecture. | Resolve critical bug where non-leaf objects (faces/hands/hardware) receive confident disease diagnoses. | **AUDITED & ACCEPTED** (ADR-017 documented). |
+| 2026-10-30 03:45 | `CHG-024` | `scripts/curate_gatekeeper_dataset.py`, `scripts/validate_gatekeeper_dataset.py`, `backend/tests/test_gatekeeper_dataset.py`, `dataset_negative/`, `docs/GATEKEEPER_DATASET_CURATION_REPORT.md`, `DECISIONS.md` | Executed Phase 2 gatekeeper dataset curation; built 15-column schema, ingested 600 positive leaves, curated 41 negative objects, and enforced zero-leakage group partitioning. | Provide reproducible, legally verified dataset for Stage 1 Binary Gatekeeper model. | **CURATED & VALIDATED** (ADR-018 documented). |
 
 ---
 

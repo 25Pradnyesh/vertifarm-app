@@ -74,3 +74,5 @@ dataset_processed/
 # Generated augmented training images
 dataset_augmented/
 
+# Curated Negative Dataset Images (Binaries ignored, manifests tracked)
+dataset_negative/raw/
