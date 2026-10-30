@@ -1,7 +1,7 @@
 import asyncio
 import time
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.api.v1.router import api_router
@@ -49,6 +49,12 @@ def health_check():
         "version": settings.VERSION,
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
+
+# Root-level readiness check endpoint
+@app.get("/ready", tags=["Health"])
+def readiness_check(response: Response):
+    from app.api.v1.endpoints.health import get_readiness
+    return get_readiness(response)
 
 # Root info endpoint
 @app.get("/", tags=["Info"])

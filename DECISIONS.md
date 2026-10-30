@@ -1153,6 +1153,33 @@ Evaluated using `scripts/evaluate_classifier.py` on checkpoint `models/mobilenet
 
 ---
 
+### ADR-025: Production Hardening, Multi-Stage Pipeline Gating, and Release Readiness (Phase 8)
+- **Decision ID:** `ADR-025`
+- **Date/Time:** 2026-10-30T17:15:00+05:30
+- **Status:** **VALIDATED & CONDITIONALLY READY FOR PRODUCTION RELEASE**
+- **Context:**
+  Following the integration of Stage 1 (Leaf Gatekeeper) and Stage 2 (Crop Identifier), Phase 8 executes end-to-end production validation across all layers (FastAPI backend, PyTorch inference pipeline, React Native mobile UI, and IoT telemetry ingestion). The goal is to harden system boundaries, prevent denial-of-service or information disclosure vulnerabilities, benchmark CPU inference latency, and conduct a release readiness evaluation.
+- **Architectural Enhancements Implemented:**
+  1. **Payload Size Gating:** Implemented 10 MB maximum upload size ceiling in `scans.py` (`settings.AI_MAX_UPLOAD_SIZE_BYTES = 10 * 1024 * 1024`), returning `HTTP 413 Content Too Large` on oversized payloads.
+  2. **Magic Byte Format Inspection:** Added binary header validation enforcing JPEG (`\xff\xd8\xff`), PNG (`\x89PNG\r\n\x1a\n`), and WEBP (`RIFF...WEBP`) signatures before invoking PIL decoding.
+  3. **Readiness Probe Endpoints:** Added `/ready` and `/api/v1/health/ready` verifying runtime availability of all 3 model singletons, database accessibility, and background ingestion.
+  4. **Information Disclosure Suppression:** Sanitized all 500/503 exception responses, suppressing internal filesystem paths, memory addresses, or stack traces while preserving full internal server logging (`logger.error(..., exc_info=True)`).
+  5. **Mobile Rejection Presentation:** Verified conditional suppression of disease diagnosis cards, gauges, and multi-class probability bars when `isRejected` is true in `app/ai/result.tsx`, transforming the UI into a dedicated capture guidance banner with a "Retake Leaf Photo" CTA button.
+- **Instrumented AI Pipeline Validation Results:**
+  - Tested across 14 visual categories (target healthy crops, target diseases, non-target foliage, faces, hands, mixed human-plant scenes, blur perturbations, underexposure, and corrupted byte streams).
+  - Confirmed 100% of rejected inputs terminate before disease inference (`disease_invoked: False`).
+  - Measured CPU latency across 30 iterations: Complete Pipeline Mean = **32.13 ms** ($p_{50} = 31.14\text{ ms}$, $p_{95} = 37.11\text{ ms}$).
+  - Stage 1 Gatekeeper: Mean = **11.27 ms** | Stage 2 Crop ID: Mean = **10.43 ms** | Stage 3 Disease: Mean = **10.19 ms**.
+- **IoT & Hardware Readiness Audit:**
+  - Categorized all 6 environmental parameters (Temperature, Humidity, Soil Moisture, Light, pH, TDS) and optical camera feeds as Software-Ready (Simulated/Ingestion Operational).
+  - Confirmed hardware actuator controls remain decoupled as advisory recommendations without active relay triggers.
+- **Validation Outcomes:**
+  - Pytest test suite: **136 / 136 passed in 8.29s (100% pass rate)**.
+  - TypeScript Typecheck (`npx tsc --noEmit`): **0 errors**.
+  - Git Diff Hygiene Check (`git diff --check`): **0 whitespace warnings**.
+
+---
+
 ## 3. Chronological Change History
 
 | Date / Time (IST) | Change ID | Files Changed | Summary of Change | Reason | Validation Status |
@@ -1187,6 +1214,7 @@ Evaluated using `scripts/evaluate_classifier.py` on checkpoint `models/mobilenet
 | 2026-10-30 10:48 | `CHG-028` | `docs/GATEKEEPER_ROBUSTNESS_REPORT.md`, `models/gatekeeper_phase5_robustness_evaluation.json`, `backend/tests/test_gatekeeper_pipeline.py`, `DECISIONS.md` | Executed Phase 5 gatekeeper robustness, validation threshold calibration, non-target foliage audit, mixed-scene stress testing, CPU latency benchmark, and dataset integrity verification; confirmed production threshold 0.75; added mixed-scene regression test; verified 39/39 passing pytest suite. | Robustness, edge-case evaluation, and reliability benchmark of leaf gatekeeper (Phase 5). | **VALIDATED (Phase 5 Complete)** |
 | 2026-10-30 12:25 | `CHG-029` | `scripts/train_crop_identifier.py`, `models/mobilenet_v3_small_crop_identifier.pth`, `models/*crop_identifier*`, `backend/app/core/config.py`, `backend/app/schemas/scan.py`, `backend/app/models/domain.py`, `backend/app/services/ai_service.py`, `backend/tests/test_crop_pipeline.py`, `types/index.ts`, `services/aiService.ts`, `app/ai/result.tsx`, `docs/CROP_IDENTIFICATION_AND_OPEN_SET_REPORT.md`, `DECISIONS.md` | Executed Phase 6 crop identification and open-set foliage rejection; trained 3-class MobileNetV3-Small (95.45% val acc, 90.91% test acc); integrated three-stage pipeline into FastAPI and mobile app; conditioned disease model on identified crop; built 8 pytest pipeline tests (47/47 passing total). | Crop identification and open-set recognition to prevent unsupported species from entering disease classification (Phase 6). | **VALIDATED (Phase 6 Complete)** |
 | 2026-10-30 14:45 | `CHG-030` | `scripts/curate_expanded_dataset.py`, `scripts/train_expanded_crop_identifier.py`, `dataset_negative/dataset_expanded_manifest.csv`, `dataset_negative/dataset_expanded_summary.json`, `dataset_negative/raw_expanded/`, `models/experiments/mobilenet_v3_small_crop_identifier_expanded.pth`, `models/experiments/*`, `backend/tests/test_expanded_dataset.py`, `docs/DATASET_EXPANSION_AND_MODEL_IMPROVEMENT_REPORT.md`, `DECISIONS.md` | Executed Phase 7 dataset expansion & model improvement; curated 70 new images (824 total); expanded non-target foliage from 13 to 62 in train; trained experimental candidate reaching 0.9542 Val F1; achieved 100% rejection on arugula, brassica, weeds, spinach, lettuce (+5.55% OOD accuracy); built 6 pytest dataset tests (53/53 passing total); archived experimental candidate. | Expand dataset diversity and improve open-set foliage rejection without regressing production models (Phase 7). | **VALIDATED (Phase 7 Complete)** |
+| 2026-10-30 17:15 | `CHG-031` | `backend/app/core/config.py`, `backend/app/services/ai_service.py`, `backend/app/api/v1/endpoints/health.py`, `backend/app/api/v1/endpoints/scans.py`, `backend/app/main.py`, `backend/tests/test_production_hardening.py`, `backend/tests/test_non_leaf_diagnostic.py`, `scripts/validate_production_pipeline.py`, `docs/PHASE_8_PRODUCTION_HARDENING_REPORT.md`, `DECISIONS.md` | Executed Phase 8 production hardening; added 10MB upload ceiling, magic-byte format validation, /ready probes, error sanitization; benchmarked 3-stage CPU latency (32.13 ms); verified 136/136 pytest tests pass; compiled release readiness report. | Harden backend boundaries, validate end-to-end AI pipeline, and prepare for production release (Phase 8). | **VALIDATED (Phase 8 Complete)** |
 
 ---
 

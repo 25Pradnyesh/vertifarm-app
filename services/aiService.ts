@@ -137,6 +137,9 @@ export const aiService = {
       status: 'diagnosed',
       rejectionReason: null,
       gatekeeperConfidence: 0.992,
+      cropName: isFenugreek ? 'Fenugreek' : 'Coriander',
+      cropConfidence: 0.985,
+      cropStatus: 'accepted',
     };
   },
 

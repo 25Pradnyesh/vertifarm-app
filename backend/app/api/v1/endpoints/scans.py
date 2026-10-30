@@ -1,4 +1,5 @@
 import base64
+import logging
 from pathlib import Path
 from typing import List, Optional
 import uuid
@@ -6,6 +7,7 @@ import uuid
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 
 from app.api.deps import get_current_user
+from app.core.config import settings
 from app.models.domain import User
 from app.schemas.scan import (
     AIScan,
@@ -15,7 +17,43 @@ from app.schemas.scan import (
 )
 from app.services.ai_service import ai_service
 
+logger = logging.getLogger("vertifarm.api.scans")
 router = APIRouter()
+
+
+def validate_image_payload(contents: bytes) -> None:
+    """
+    Validates upload size and image magic bytes (JPEG, PNG, WEBP).
+    Prevents DOS via large payloads and rejects malformed image streams early.
+    """
+    if not contents:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Empty file uploaded. Please upload a valid image.",
+        )
+
+    if len(contents) > settings.AI_MAX_UPLOAD_SIZE_BYTES:
+        max_mb = settings.AI_MAX_UPLOAD_SIZE_BYTES // (1024 * 1024)
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"Uploaded file exceeds maximum permitted size of {max_mb} MB.",
+        )
+
+    if len(contents) < 12:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Image decoding failed: File is too small to be a valid image.",
+        )
+
+    is_jpeg = contents.startswith(b"\xff\xd8\xff")
+    is_png = contents.startswith(b"\x89PNG\r\n\x1a\n")
+    is_webp = contents.startswith(b"RIFF") and contents[8:12] == b"WEBP"
+
+    if not (is_jpeg or is_png or is_webp):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Image decoding failed: Unsupported image format. Allowed formats are JPEG, PNG, and WEBP.",
+        )
 
 
 @router.get("/scans", response_model=List[AIScan])
@@ -53,11 +91,7 @@ async def diagnose_scan_file(
     """
     try:
         contents = await file.read()
-        if not contents:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Empty file uploaded. Please upload a valid image.",
-            )
+        validate_image_payload(contents)
 
         diagnosis = ai_service.diagnose_image(
             image_bytes=contents,
@@ -67,20 +101,30 @@ async def diagnose_scan_file(
         )
         return diagnosis
 
+    except HTTPException:
+        raise
     except ValueError as val_err:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Image decoding failed: {val_err}",
         )
     except RuntimeError as run_err:
+        logger.error("AI service runtime error: %s", run_err)
+        raw_msg = str(run_err).split("\n")[0]
+        sanitized_msg = (
+            "Model inference engine unavailable."
+            if any(k in raw_msg.lower() for k in ["path", "traceback", "at 0x", "c:\\", "d:\\", "/var", "/usr"])
+            else raw_msg
+        )
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"AI inference unavailable: {run_err}",
+            detail=f"AI inference unavailable: {sanitized_msg}",
         )
     except Exception as exc:
+        logger.error("Unexpected diagnosis error: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Unexpected error during disease diagnosis: {exc}",
+            detail="An internal error occurred during plant disease diagnosis. Please try again later.",
         )
 
 
@@ -116,15 +160,18 @@ def diagnose_scan_json(
         try:
             raw_bytes = p.read_bytes()
         except Exception as e:
+            logger.error("Failed to read image file from disk: %s", e)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Could not read image file from disk: {e}",
+                detail="Failed to read the specified image file from disk.",
             )
     else:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Either 'imageBase64' or 'filePath' must be provided in request body.",
         )
+
+    validate_image_payload(raw_bytes)
 
     try:
         diagnosis = ai_service.diagnose_image(
@@ -134,20 +181,30 @@ def diagnose_scan_json(
             image_url=request.imageUrl,
         )
         return diagnosis
+    except HTTPException:
+        raise
     except ValueError as val_err:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Image decoding failed: {val_err}",
         )
     except RuntimeError as run_err:
+        logger.error("AI service runtime error: %s", run_err)
+        raw_msg = str(run_err).split("\n")[0]
+        sanitized_msg = (
+            "Model inference engine unavailable."
+            if any(k in raw_msg.lower() for k in ["path", "traceback", "at 0x", "c:\\", "d:\\", "/var", "/usr"])
+            else raw_msg
+        )
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"AI inference unavailable: {run_err}",
+            detail=f"AI inference unavailable: {sanitized_msg}",
         )
     except Exception as exc:
+        logger.error("Unexpected diagnosis error: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Unexpected error during disease diagnosis: {exc}",
+            detail="An internal error occurred during plant disease diagnosis. Please try again later.",
         )
 
 

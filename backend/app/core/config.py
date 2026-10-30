@@ -73,4 +73,16 @@ class Settings:
     AI_GATEKEEPER_THRESHOLD: float = float(os.getenv("AI_GATEKEEPER_THRESHOLD", "0.75"))
     AI_GATEKEEPER_ENABLED: bool = os.getenv("AI_GATEKEEPER_ENABLED", "true").lower() in ("true", "1", "yes")
 
+    # Crop Identifier Model Configuration (Stage 2)
+    _crop_model = _models_dir / "mobilenet_v3_small_crop_identifier.pth"
+    _crop_meta = _models_dir / "mobilenet_v3_small_crop_identifier_metadata.json"
+
+    AI_CROP_MODEL_PATH: str = os.getenv("AI_CROP_MODEL_PATH", str(_crop_model))
+    AI_CROP_METADATA_PATH: str = os.getenv("AI_CROP_METADATA_PATH", str(_crop_meta))
+    AI_CROP_THRESHOLD: float = float(os.getenv("AI_CROP_THRESHOLD", "0.70"))
+    AI_CROP_ENABLED: bool = os.getenv("AI_CROP_ENABLED", "true").lower() in ("true", "1", "yes")
+
+    # Hardening & Reliability Controls
+    AI_MAX_UPLOAD_SIZE_BYTES: int = int(os.getenv("AI_MAX_UPLOAD_SIZE_BYTES", str(10 * 1024 * 1024)))  # 10 MB
+
 settings = Settings()

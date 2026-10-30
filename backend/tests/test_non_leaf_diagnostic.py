@@ -34,11 +34,12 @@ def test_model_loaded_and_num_classes():
     assert len(ai_service.class_names) == 6
 
 
-def test_diagnose_accepts_non_leaf_face_sketch():
+def test_diagnose_accepts_non_leaf_face_sketch(monkeypatch):
     """
     DIAGNOSTIC REPRODUCTION TEST:
-    Demonstrates that a non-leaf input (a synthetic portrait/face sketch) is accepted
-    by the diagnostic pipeline and assigned one of the six plant disease labels.
+    Demonstrates that without gatekeeping, a non-leaf input (a synthetic portrait/face sketch)
+    is accepted by the ungated 6-class classifier and assigned a plant disease label.
+    With gatekeeping enabled, it is properly rejected.
     """
     # Create a non-leaf sketch image (skin tones with facial features)
     face_img = Image.new("RGB", (300, 300), color=(240, 210, 190))
@@ -51,6 +52,20 @@ def test_diagnose_accepts_non_leaf_face_sketch():
     face_img.save(buf, format="JPEG")
     image_bytes = buf.getvalue()
 
+    # 1. Active Production Behavior: Gatekeeper rejects non-leaf face
+    prod_diagnosis = ai_service.diagnose_image(
+        image_bytes=image_bytes,
+        filename="non_leaf_face.jpg",
+        user_id="usr-test",
+        farm_id="farm-1",
+    )
+    assert prod_diagnosis.status == "rejected"
+    assert prod_diagnosis.rejectionReason == "non_leaf_detected"
+
+    # 2. Legacy Ungated Reproduction (Phase 1 Bug): Without gatekeeper, reaches 6-class classifier
+    monkeypatch.setattr(settings, "AI_GATEKEEPER_ENABLED", False)
+    monkeypatch.setattr(settings, "AI_CROP_ENABLED", False)
+
     diagnosis = ai_service.diagnose_image(
         image_bytes=image_bytes,
         filename="non_leaf_face.jpg",
@@ -58,24 +73,36 @@ def test_diagnose_accepts_non_leaf_face_sketch():
         farm_id="farm-1",
     )
 
-    # Root-cause proof: The pipeline assigns a plantType and diseaseName
+    # Root-cause proof: The ungated pipeline assigns a plantType and diseaseName
     assert diagnosis.predictedCrop in ("Coriander", "Fenugreek")
     assert diagnosis.rawClass in CLASS_NAMES
     assert diagnosis.confidence > 0
     assert len(diagnosis.topPredictions) == 3
 
-    # Structural gap proof: No field currently exists indicating leaf validity
-    assert not hasattr(diagnosis, "isLeaf") or getattr(diagnosis, "isLeaf", None) is None
 
-
-def test_diagnose_accepts_non_leaf_ui_asset():
+def test_diagnose_accepts_non_leaf_ui_asset(monkeypatch):
     """
     DIAGNOSTIC REPRODUCTION TEST:
-    Demonstrates that an app icon (assets/icon.png) is accepted by the pipeline
-    and classified as a plant disease.
+    Demonstrates that without gatekeeping, an app icon (assets/icon.png) is accepted
+    by the ungated pipeline and classified as a plant disease.
+    With gatekeeper active, it is rejected.
     """
     icon_path = Path(__file__).resolve().parent.parent.parent / "assets" / "icon.png"
     assert icon_path.is_file(), "assets/icon.png fixture missing"
+
+    # 1. Active Production Behavior: Gatekeeper rejects app icon
+    prod_diagnosis = ai_service.diagnose_image(
+        image_bytes=icon_path.read_bytes(),
+        filename="icon.png",
+        user_id="usr-test",
+        farm_id="farm-1",
+    )
+    assert prod_diagnosis.status == "rejected"
+    assert prod_diagnosis.rejectionReason == "non_leaf_detected"
+
+    # 2. Legacy Ungated Reproduction (Phase 1 Bug)
+    monkeypatch.setattr(settings, "AI_GATEKEEPER_ENABLED", False)
+    monkeypatch.setattr(settings, "AI_CROP_ENABLED", False)
 
     diagnosis = ai_service.diagnose_image(
         image_bytes=icon_path.read_bytes(),
@@ -111,20 +138,30 @@ def test_real_leaf_test_sample_produces_valid_disease():
     assert diagnosis.predictedCrop in ("Coriander", "Fenugreek")
 
 
-def test_corrupt_bytes_rejected_vs_valid_non_leaf_accepted():
+def test_corrupt_bytes_rejected_vs_valid_non_leaf_accepted(monkeypatch):
     """
     STRUCTURAL BOUNDARY COMPARISON:
     PIL format validation only checks container integrity (valid JPEG/PNG headers).
-    Corrupt bytes raise ValueError, whereas any valid non-leaf image completely
-    bypasses format verification and reaches the 6-class classifier.
+    Corrupt bytes raise ValueError.
+    Active production pipeline rejects solid color as non-leaf.
+    Without gatekeeping, solid color bypasses verification and reaches 6-class classifier.
     """
     # 1. Corrupt byte stream is rejected
     with pytest.raises(ValueError, match="Corrupt or unsupported image format"):
         ai_service.diagnose_image(b"Not a valid image file", filename="corrupt.png")
 
-    # 2. Valid image bytes of a non-leaf object bypass format verification entirely
+    # 2. Valid image bytes of a non-leaf object
     solid_color = Image.new("RGB", (100, 100), color=(200, 100, 50))
     buf = io.BytesIO()
     solid_color.save(buf, format="PNG")
+
+    # 2a. Active production rejects as non-leaf
+    prod_diag = ai_service.diagnose_image(buf.getvalue(), filename="solid.png")
+    assert prod_diag.status == "rejected"
+    assert prod_diag.rejectionReason == "non_leaf_detected"
+
+    # 2b. Legacy ungated mode accepts to 6-class classifier
+    monkeypatch.setattr(settings, "AI_GATEKEEPER_ENABLED", False)
+    monkeypatch.setattr(settings, "AI_CROP_ENABLED", False)
     diagnosis = ai_service.diagnose_image(buf.getvalue(), filename="solid.png")
     assert diagnosis.rawClass in CLASS_NAMES

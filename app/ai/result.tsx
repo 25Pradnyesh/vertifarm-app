@@ -53,9 +53,19 @@ export default function AIScanResultScreen() {
   }, [params.diagnosis, params.id]);
 
   const diagnosisResponse = scan as ScanDiagnosisResponse | null;
-  const isRejected =
+  const isNonLeaf =
     scan?.isLeaf === false ||
-    scan?.rejectionReason === 'non_leaf_detected' ||
+    scan?.rejectionReason === 'non_leaf_detected';
+  const isUnsupportedCrop =
+    scan?.cropStatus === 'rejected' ||
+    scan?.rejectionReason === 'unsupported_crop';
+  const isUncertainCrop =
+    scan?.cropStatus === 'uncertain' ||
+    scan?.rejectionReason === 'uncertain_crop';
+  const isRejected =
+    isNonLeaf ||
+    isUnsupportedCrop ||
+    isUncertainCrop ||
     scan?.status === 'rejected';
   const isHealthy = scan?.isHealthy ?? true;
   const confidence = scan?.confidence ?? 94.2;
@@ -64,12 +74,26 @@ export default function AIScanResultScreen() {
 
   const recommendations = scan?.recommendations && scan.recommendations.length > 0
     ? scan.recommendations
-    : isRejected
+    : isNonLeaf
     ? [
         'Position the mobile camera 10–20 cm above a single plant canopy.',
         'Avoid capturing hands, growers, greenhouse framing, or floor media.',
         'Ensure uniform diffuse lighting without direct glare or deep shadows.',
         'Focus on a single cluster of coriander or fenugreek foliage.',
+      ]
+    : isUnsupportedCrop
+    ? [
+        'VertiFarm AI currently diagnoses coriander and fenugreek crops.',
+        'Ensure the camera is focused on supported vertical farm foliage.',
+        'Avoid uploading non-target foliage (e.g. lettuce, monstera, tomato, or weeds).',
+        'Capture a single leaf in uniform diffuse lighting for best accuracy.',
+      ]
+    : isUncertainCrop
+    ? [
+        'Crop classification confidence is below the required certainty threshold.',
+        'Position the camera 10–20 cm directly above a single healthy or diseased leaf.',
+        'Ensure adequate, non-reflective lighting across the plant surface.',
+        'Avoid partial occlusions, extreme blur, or multiple overlapping crop species.',
       ]
     : isHealthy
     ? [
@@ -136,13 +160,19 @@ export default function AIScanResultScreen() {
         />
         <View style={styles.cropBadgeOverlay}>
           <Text style={styles.cropBadgeText}>
-            {isRejected ? 'Non-Leaf Detected' : (scan?.plantType || 'Crop')}
+            {isNonLeaf
+              ? 'Non-Leaf Detected'
+              : isUnsupportedCrop
+              ? 'Unsupported Crop'
+              : isUncertainCrop
+              ? 'Uncertain Crop'
+              : (scan?.cropName || scan?.plantType || 'Crop')}
           </Text>
         </View>
       </View>
 
       {/* Uncertainty or Rejection Warning Banner */}
-      {isRejected ? (
+      {isNonLeaf ? (
         <View style={styles.rejectionCard}>
           <View style={styles.rejectionIconWrapper}>
             <Ionicons name="alert-circle" size={24} color={colors.status.warning.primary} />
@@ -152,6 +182,32 @@ export default function AIScanResultScreen() {
             <Text style={styles.rejectionDescription}>
               {diagnosisResponse?.uncertaintyMessage ||
                 'The uploaded photograph does not appear to contain coriander or fenugreek foliage. Non-leaf objects (faces, hands, pots, floors) cannot be diagnosed.'}
+            </Text>
+          </View>
+        </View>
+      ) : isUnsupportedCrop ? (
+        <View style={styles.rejectionCard}>
+          <View style={styles.rejectionIconWrapper}>
+            <Ionicons name="alert-circle" size={24} color={colors.status.warning.primary} />
+          </View>
+          <View style={styles.rejectionContent}>
+            <Text style={styles.rejectionTitle}>Unsupported Plant Foliage</Text>
+            <Text style={styles.rejectionDescription}>
+              {diagnosisResponse?.uncertaintyMessage ||
+                'The uploaded plant foliage does not match supported crops (Coriander or Fenugreek). VertiFarm currently supports disease diagnosis exclusively for Coriander and Fenugreek.'}
+            </Text>
+          </View>
+        </View>
+      ) : isUncertainCrop ? (
+        <View style={styles.uncertaintyCard}>
+          <View style={styles.uncertaintyIconWrapper}>
+            <Ionicons name="warning-outline" size={22} color={colors.status.warning.primary} />
+          </View>
+          <View style={styles.uncertaintyContent}>
+            <Text style={styles.uncertaintyTitle}>Crop Identification Inconclusive</Text>
+            <Text style={styles.uncertaintyDescription}>
+              {diagnosisResponse?.uncertaintyMessage ||
+                'Crop classification confidence is below the required 70% threshold. Please upload a clearer photograph focusing on a single coriander or fenugreek leaf.'}
             </Text>
           </View>
         </View>
@@ -170,8 +226,8 @@ export default function AIScanResultScreen() {
         </View>
       ) : null}
 
-      {/* Disease Diagnosis Overview Card or Gatekeeper Status Card */}
-      {isRejected ? (
+      {/* Disease Diagnosis Overview Card or Rejection Status Card */}
+      {isNonLeaf ? (
         <Card variant="default" padding="large" style={styles.diagnosisCard}>
           <View style={styles.diagnosisHeaderRow}>
             <View>
@@ -196,6 +252,60 @@ export default function AIScanResultScreen() {
 
           <Text style={styles.rejectionNoticeText}>
             VertiSense AI Stage 1 Gatekeeper filtered out this image before disease inference to prevent inaccurate agricultural diagnoses on non-crop items.
+          </Text>
+        </Card>
+      ) : isUnsupportedCrop ? (
+        <Card variant="default" padding="large" style={styles.diagnosisCard}>
+          <View style={styles.diagnosisHeaderRow}>
+            <View>
+              <Text style={styles.sectionLabel}>Crop Classifier Status</Text>
+              <Text style={styles.diseaseTitle}>Input Rejected</Text>
+            </View>
+            <Badge
+              status="warning"
+              label="Unsupported Crop"
+              size="medium"
+            />
+          </View>
+
+          <View style={styles.confidenceRow}>
+            <Text style={styles.confidenceLabel}>Unsupported Rejection Score</Text>
+            <Text style={[styles.confidenceValue, { color: colors.status.warning.primary }]}>
+              {scan?.cropConfidence != null
+                ? `${(scan.cropConfidence > 1 ? scan.cropConfidence : scan.cropConfidence * 100).toFixed(1)}%`
+                : '95.0%'}
+            </Text>
+          </View>
+
+          <Text style={styles.rejectionNoticeText}>
+            VertiSense AI Stage 2 Crop Identifier filtered out this foliage before disease inference to prevent misdiagnosing unsupported plant species.
+          </Text>
+        </Card>
+      ) : isUncertainCrop ? (
+        <Card variant="default" padding="large" style={styles.diagnosisCard}>
+          <View style={styles.diagnosisHeaderRow}>
+            <View>
+              <Text style={styles.sectionLabel}>Crop Classifier Status</Text>
+              <Text style={styles.diseaseTitle}>Identity Uncertain</Text>
+            </View>
+            <Badge
+              status="warning"
+              label="Uncertain Crop"
+              size="medium"
+            />
+          </View>
+
+          <View style={styles.confidenceRow}>
+            <Text style={styles.confidenceLabel}>Top Identification Confidence</Text>
+            <Text style={[styles.confidenceValue, { color: colors.status.warning.primary }]}>
+              {scan?.cropConfidence != null
+                ? `${(scan.cropConfidence > 1 ? scan.cropConfidence : scan.cropConfidence * 100).toFixed(1)}%`
+                : '55.0%'}
+            </Text>
+          </View>
+
+          <Text style={styles.rejectionNoticeText}>
+            VertiSense AI Stage 2 Crop Identifier could not identify the foliage with high certainty (&gt;70%). The system fail-closed to protect disease diagnostics.
           </Text>
         </Card>
       ) : (

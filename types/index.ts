@@ -109,6 +109,9 @@ export interface AIScan {
   status?: string;
   rejectionReason?: string | null;
   gatekeeperConfidence?: number | null;
+  cropName?: string | null;
+  cropConfidence?: number | null;
+  cropStatus?: 'accepted' | 'rejected' | 'uncertain' | string;
 }
 
 export interface ScanDiagnosisResponse extends AIScan {
@@ -123,6 +126,9 @@ export interface ScanDiagnosisResponse extends AIScan {
   status?: string;
   rejectionReason?: string | null;
   gatekeeperConfidence?: number | null;
+  cropName?: string | null;
+  cropConfidence?: number | null;
+  cropStatus?: 'accepted' | 'rejected' | 'uncertain' | string;
 }
 
 export interface CameraCapture {

@@ -1,0 +1,339 @@
+{
+  "timestamp": "2026-10-30T17:15:46Z",
+  "hardware_device": "CPU (Intel / AMD x86_64)",
+  "active_models": {
+    "Stage 1 Gatekeeper": "mobilenet_v3_small_leaf_gatekeeper.pth",
+    "Stage 2 Crop Identifier": "mobilenet_v3_small_crop_identifier.pth",
+    "Stage 3 Disease Classifier": "mobilenet_v3_small_class_weighted.pth"
+  },
+  "test_results": [
+    {
+      "id": "01",
+      "cat": "Healthy Coriander",
+      "file": "coriander_healthy_0005_Coriander Healthy.jpg.png",
+      "exp_outcome": "diagnosed",
+      "exp_crop": "Coriander",
+      "exp_disease": "Healthy",
+      "source": "Real Test Image",
+      "status": "diagnosed",
+      "stage_reached": "Stage 3 (Disease Classifier)",
+      "predicted_crop": "Coriander",
+      "predicted_disease": "Healthy",
+      "raw_class": "coriander_healthy",
+      "is_healthy": true,
+      "confidence": 83.22,
+      "rejection_reason": null,
+      "disease_invoked": true,
+      "latency_ms": 73.42,
+      "stage_latencies": {
+        "stage1_ms": 41.04,
+        "stage2_ms": 16.0,
+        "stage3_ms": 15.93
+      }
+    },
+    {
+      "id": "02",
+      "cat": "Coriander Bacterial Blight",
+      "file": "coriander_bacterial_blight_0011_Bacterial Blight.jpg.png",
+      "exp_outcome": "diagnosed",
+      "exp_crop": "Coriander",
+      "exp_disease": "Bacterial Blight",
+      "source": "Real Test Image",
+      "status": "diagnosed",
+      "stage_reached": "Stage 3 (Disease Classifier)",
+      "predicted_crop": "Coriander",
+      "predicted_disease": "Healthy",
+      "raw_class": "coriander_healthy",
+      "is_healthy": true,
+      "confidence": 34.9,
+      "rejection_reason": null,
+      "disease_invoked": true,
+      "latency_ms": 79.89,
+      "stage_latencies": {
+        "stage1_ms": 43.04,
+        "stage2_ms": 16.76,
+        "stage3_ms": 19.53
+      }
+    },
+    {
+      "id": "03",
+      "cat": "Coriander Powdery Mildew",
+      "file": "coriander_powdery_mildew_0004_Powdery Mildew.jpg.png",
+      "exp_outcome": "diagnosed",
+      "exp_crop": "Coriander",
+      "exp_disease": "Powdery Mildew",
+      "source": "Real Test Image",
+      "status": "diagnosed",
+      "stage_reached": "Stage 3 (Disease Classifier)",
+      "predicted_crop": "Coriander",
+      "predicted_disease": "Powdery Mildew",
+      "raw_class": "coriander_powdery_mildew",
+      "is_healthy": false,
+      "confidence": 96.51,
+      "rejection_reason": null,
+      "disease_invoked": true,
+      "latency_ms": 52.09,
+      "stage_latencies": {
+        "stage1_ms": 18.94,
+        "stage2_ms": 18.21,
+        "stage3_ms": 14.57
+      }
+    },
+    {
+      "id": "04",
+      "cat": "Healthy Fenugreek",
+      "file": "fenugreek_healthy_0002_Fenugreek Healthy.jpg.png",
+      "exp_outcome": "diagnosed",
+      "exp_crop": "Fenugreek",
+      "exp_disease": "Healthy",
+      "source": "Real Test Image",
+      "status": "diagnosed",
+      "stage_reached": "Stage 3 (Disease Classifier)",
+      "predicted_crop": "Fenugreek",
+      "predicted_disease": "Healthy",
+      "raw_class": "fenugreek_healthy",
+      "is_healthy": true,
+      "confidence": 90.57,
+      "rejection_reason": null,
+      "disease_invoked": true,
+      "latency_ms": 45.27,
+      "stage_latencies": {
+        "stage1_ms": 17.29,
+        "stage2_ms": 15.0,
+        "stage3_ms": 12.59
+      }
+    },
+    {
+      "id": "05",
+      "cat": "Fenugreek Bacterial Blight",
+      "file": "fenugreek_bacterial_blight_0053_Bacterial blight.jpg.png",
+      "exp_outcome": "diagnosed",
+      "exp_crop": "Fenugreek",
+      "exp_disease": "Bacterial Blight",
+      "source": "Real Test Image",
+      "status": "diagnosed",
+      "stage_reached": "Stage 3 (Disease Classifier)",
+      "predicted_crop": "Fenugreek",
+      "predicted_disease": "Bacterial Blight",
+      "raw_class": "fenugreek_bacterial_blight",
+      "is_healthy": false,
+      "confidence": 64.17,
+      "rejection_reason": null,
+      "disease_invoked": true,
+      "latency_ms": 36.68,
+      "stage_latencies": {
+        "stage1_ms": 13.34,
+        "stage2_ms": 12.64,
+        "stage3_ms": 10.47
+      }
+    },
+    {
+      "id": "06",
+      "cat": "Fenugreek Cercospora Spot",
+      "file": "fenugreek_cercospora_leaf_spot_0050_Cercospora leaf spot.jpg.png",
+      "exp_outcome": "diagnosed",
+      "exp_crop": "Fenugreek",
+      "exp_disease": "Cercospora Leaf Spot",
+      "source": "Real Test Image",
+      "status": "diagnosed",
+      "stage_reached": "Stage 3 (Disease Classifier)",
+      "predicted_crop": "Fenugreek",
+      "predicted_disease": "Cercospora Leaf Spot",
+      "raw_class": "fenugreek_cercospora_leaf_spot",
+      "is_healthy": false,
+      "confidence": 66.98,
+      "rejection_reason": null,
+      "disease_invoked": true,
+      "latency_ms": 39.34,
+      "stage_latencies": {
+        "stage1_ms": 14.09,
+        "stage2_ms": 11.96,
+        "stage3_ms": 13.05
+      }
+    },
+    {
+      "id": "07",
+      "cat": "Unsupported Plant (Spinach)",
+      "file": "non_target_foliage_spinach_Bolgiano_s_1902_catalogue_16162416938_00f685b7.jpg",
+      "exp_outcome": "rejected",
+      "exp_crop": "Unknown",
+      "exp_disease": "Unsupported Plant Detected",
+      "source": "Real Negative Dataset",
+      "status": "rejected",
+      "stage_reached": "Stage 1 (Leaf Gatekeeper)",
+      "predicted_crop": "Unknown",
+      "predicted_disease": "Non-Leaf Object Detected",
+      "confidence": 71.27,
+      "rejection_reason": "non_leaf_detected",
+      "disease_invoked": false,
+      "latency_ms": 26.65,
+      "stage_latencies": {
+        "stage1_ms": 26.4
+      }
+    },
+    {
+      "id": "08",
+      "cat": "Unsupported Plant (Lettuce)",
+      "file": "non_target_foliage_lettuce_Starr-090814-4301-Lactuca_sativa-leaves-Mokulele_Hwy-Maui_24878894181_9518b268.jpg",
+      "exp_outcome": "rejected",
+      "exp_crop": "Unknown",
+      "exp_disease": "Unsupported Plant Detected",
+      "source": "Real Negative Dataset",
+      "status": "rejected",
+      "stage_reached": "Stage 2 (Crop Identifier)",
+      "predicted_crop": "Unknown",
+      "predicted_disease": "Unsupported Plant Detected",
+      "confidence": 62.34,
+      "rejection_reason": "unsupported_crop",
+      "disease_invoked": false,
+      "latency_ms": 37.5,
+      "stage_latencies": {
+        "stage1_ms": 20.47,
+        "stage2_ms": 16.77
+      }
+    },
+    {
+      "id": "09",
+      "cat": "Non-Leaf Photo (Face)",
+      "file": "people_faces_Army_Photography_Contest_-_2007_-_FMWRC_-_Arts_and_Crafts_-_Eye_of_the_Holder_4930275692.jpg",
+      "exp_outcome": "rejected",
+      "exp_crop": "Unknown",
+      "exp_disease": "Non-Leaf Object Detected",
+      "source": "Real Negative Dataset",
+      "status": "rejected",
+      "stage_reached": "Stage 1 (Leaf Gatekeeper)",
+      "predicted_crop": "Unknown",
+      "predicted_disease": "Non-Leaf Object Detected",
+      "confidence": 99.1,
+      "rejection_reason": "non_leaf_detected",
+      "disease_invoked": false,
+      "latency_ms": 19.08,
+      "stage_latencies": {
+        "stage1_ms": 18.72
+      }
+    },
+    {
+      "id": "10",
+      "cat": "Non-Leaf Photo (Hand)",
+      "file": "hands_skin_0031Men_of_the_Philippines_with_secateurs_pruning_shrubs_08.jpg",
+      "exp_outcome": "rejected",
+      "exp_crop": "Unknown",
+      "exp_disease": "Non-Leaf Object Detected",
+      "source": "Real Negative Dataset",
+      "status": "rejected",
+      "stage_reached": "Stage 1 (Leaf Gatekeeper)",
+      "predicted_crop": "Unknown",
+      "predicted_disease": "Non-Leaf Object Detected",
+      "confidence": 100.0,
+      "rejection_reason": "non_leaf_detected",
+      "disease_invoked": false,
+      "latency_ms": 21.01,
+      "stage_latencies": {
+        "stage1_ms": 20.71
+      }
+    },
+    {
+      "id": "11",
+      "cat": "Mixed Scene (Grower & Plant)",
+      "file": "mixed_scenes_1927_L.jpg",
+      "exp_outcome": "rejected",
+      "exp_crop": "Unknown",
+      "exp_disease": "Non-Leaf Object Detected",
+      "source": "Real Negative Dataset",
+      "status": "rejected",
+      "stage_reached": "Stage 1 (Leaf Gatekeeper)",
+      "predicted_crop": "Unknown",
+      "predicted_disease": "Non-Leaf Object Detected",
+      "confidence": 99.6,
+      "rejection_reason": "non_leaf_detected",
+      "disease_invoked": false,
+      "latency_ms": 17.35,
+      "stage_latencies": {
+        "stage1_ms": 17.15
+      }
+    },
+    {
+      "id": "12",
+      "cat": "Blurry Foliage (Severe Blur)",
+      "file": "synthetic_blur_coriander.png",
+      "exp_outcome": "rejected",
+      "exp_crop": "Unknown",
+      "exp_disease": "Unable to Identify Crop",
+      "source": "Synthetic Perturbation (Blur)",
+      "status": "rejected",
+      "stage_reached": "Stage 2 (Crop Identifier)",
+      "predicted_crop": "Unknown",
+      "predicted_disease": "Unsupported Plant Detected",
+      "confidence": 54.09,
+      "rejection_reason": "unsupported_crop",
+      "disease_invoked": false,
+      "latency_ms": 23.01,
+      "stage_latencies": {
+        "stage1_ms": 12.55,
+        "stage2_ms": 10.24
+      }
+    },
+    {
+      "id": "13",
+      "cat": "Dark / Underexposed Foliage",
+      "file": "synthetic_dark_fenugreek.png",
+      "exp_outcome": "diagnosed_or_uncertain",
+      "exp_crop": "Fenugreek",
+      "exp_disease": "Healthy / Inconclusive",
+      "source": "Synthetic Perturbation (Dark)",
+      "status": "rejected",
+      "stage_reached": "Stage 1 (Leaf Gatekeeper)",
+      "predicted_crop": "Unknown",
+      "predicted_disease": "Non-Leaf Object Detected",
+      "confidence": 99.11,
+      "rejection_reason": "non_leaf_detected",
+      "disease_invoked": false,
+      "latency_ms": 12.7,
+      "stage_latencies": {
+        "stage1_ms": 12.52
+      }
+    },
+    {
+      "id": "14",
+      "cat": "Corrupted File Stream",
+      "file": "corrupt_bytes.bin",
+      "exp_outcome": "error",
+      "exp_crop": "None",
+      "exp_disease": "None",
+      "source": "Synthetic Corrupted Bytes",
+      "status": "error",
+      "stage_reached": "Image Decoding (Pre-Stage 1)",
+      "predicted_crop": "None",
+      "predicted_disease": "None",
+      "confidence": 0.0,
+      "rejection_reason": "corrupt_or_unsupported_format",
+      "disease_invoked": false,
+      "latency_ms": 70.35,
+      "error_detail": "cannot identify image file <_io.BytesIO object at 0x000002049EED3600>"
+    }
+  ],
+  "latency_statistics": {
+    "end_to_end_ms": {
+      "mean": 32.13,
+      "median_p50": 31.14,
+      "p95": 37.11,
+      "min": 27.99,
+      "max": 39.84
+    },
+    "stage1_gatekeeper_ms": {
+      "mean": 11.27,
+      "median_p50": 11.16,
+      "p95": 13.23
+    },
+    "stage2_crop_identifier_ms": {
+      "mean": 10.43,
+      "median_p50": 10.46,
+      "p95": 12.63
+    },
+    "stage3_disease_classifier_ms": {
+      "mean": 10.19,
+      "median_p50": 9.89,
+      "p95": 12.72
+    }
+  }
+}

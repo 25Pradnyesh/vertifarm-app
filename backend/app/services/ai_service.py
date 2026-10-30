@@ -4,7 +4,7 @@ import logging
 import os
 from pathlib import Path
 import time
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 import uuid
 
 import numpy as np
@@ -113,18 +113,71 @@ class AIService:
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.model: Optional[nn.Module] = None
         self.gatekeeper_model: Optional[nn.Module] = None
+        self.crop_model: Optional[nn.Module] = None
         self.uncertainty_threshold: float = settings.AI_UNCERTAINTY_THRESHOLD
         self.gatekeeper_threshold: float = settings.AI_GATEKEEPER_THRESHOLD
+        self.crop_threshold: float = settings.AI_CROP_THRESHOLD
         self.mean: List[float] = [0.485, 0.456, 0.406]
         self.std: List[float] = [0.229, 0.224, 0.225]
         self.padding_color: Tuple[int, int, int] = (124, 116, 104)  # ImageNet mean RGB
         self.class_names: List[str] = CLASS_NAMES
         self.gatekeeper_class_names: List[str] = ["non_leaf", "leaf"]
+        self.crop_class_names: List[str] = ["coriander", "fenugreek", "unsupported"]
         self.transform = None
         self.gatekeeper_transform = None
+        self.crop_transform = None
 
         self._load_model()
         self._load_gatekeeper_model()
+        self._load_crop_model()
+
+    def _load_crop_model(self):
+        """Loads Stage 2 crop identification classifier into memory."""
+        crop_path = Path(settings.AI_CROP_MODEL_PATH)
+        metadata_path = Path(settings.AI_CROP_METADATA_PATH)
+
+        if metadata_path.exists():
+            try:
+                with metadata_path.open("r", encoding="utf-8") as f:
+                    meta = json.load(f)
+                    if "class_mapping" in meta:
+                        mapping = meta["class_mapping"]
+                        sorted_classes = sorted(mapping.keys(), key=lambda k: mapping[k])
+                        if sorted_classes:
+                            self.crop_class_names = sorted_classes
+            except Exception as e:
+                logger.warning(f"Failed to read crop model metadata: {e}")
+
+        self.crop_transform = transforms.Compose([
+            transforms.Resize((224, 224)),
+            transforms.ToTensor(),
+            transforms.Normalize(mean=self.mean, std=self.std),
+        ])
+
+        if crop_path.exists():
+            try:
+                checkpoint = torch.load(
+                    crop_path, map_location=self.device, weights_only=False
+                )
+                cm = models.mobilenet_v3_small(weights=None)
+                cm.classifier[2] = nn.Dropout(p=0.20, inplace=True)
+                in_features = cm.classifier[3].in_features
+                cm.classifier[3] = nn.Linear(in_features, len(self.crop_class_names))
+                cm.load_state_dict(checkpoint["model_state_dict"])
+                cm.to(self.device)
+                cm.eval()
+                self.crop_model = cm
+                logger.info(
+                    f"Successfully loaded MobileNetV3-Small crop identifier model from {crop_path} on {self.device}"
+                )
+            except Exception as e:
+                logger.error(f"Failed to load crop identifier model checkpoint: {e}")
+                self.crop_model = None
+        else:
+            logger.warning(
+                f"Crop identifier checkpoint not found at {crop_path}."
+            )
+            self.crop_model = None
 
     def _load_gatekeeper_model(self):
         """Loads Stage 1 leaf gatekeeper binary classifier into memory."""
@@ -247,6 +300,47 @@ class AIService:
         tensor = self.gatekeeper_transform(image)
         return tensor.unsqueeze(0).to(self.device)
 
+    def preprocess_crop_image(self, image: Image.Image) -> torch.Tensor:
+        """
+        Applies direct 224x224 RGB resize and ImageNet normalization.
+        Matches the Stage 2 crop identifier training/eval pipeline.
+        """
+        image = ImageOps.exif_transpose(image).convert("RGB")
+        tensor = self.crop_transform(image)
+        return tensor.unsqueeze(0).to(self.device)
+
+    def get_readiness_status(self) -> Dict[str, Any]:
+        """
+        Returns real-time readiness status across all 3 AI pipeline stages.
+        """
+        gk_ready = (self.gatekeeper_model is not None) if settings.AI_GATEKEEPER_ENABLED else True
+        crop_ready = (self.crop_model is not None) if settings.AI_CROP_ENABLED else True
+        disease_ready = (self.model is not None)
+        all_ready = gk_ready and crop_ready and disease_ready
+
+        return {
+            "ready": all_ready,
+            "stages": {
+                "stage1_gatekeeper": {
+                    "enabled": settings.AI_GATEKEEPER_ENABLED,
+                    "loaded": self.gatekeeper_model is not None,
+                    "threshold": self.gatekeeper_threshold,
+                    "checkpoint": Path(settings.AI_GATEKEEPER_MODEL_PATH).name,
+                },
+                "stage2_crop_identifier": {
+                    "enabled": settings.AI_CROP_ENABLED,
+                    "loaded": self.crop_model is not None,
+                    "threshold": self.crop_threshold,
+                    "checkpoint": Path(settings.AI_CROP_MODEL_PATH).name,
+                },
+                "stage3_disease_classifier": {
+                    "loaded": self.model is not None,
+                    "threshold": self.uncertainty_threshold,
+                    "checkpoint": Path(settings.AI_MODEL_PATH).name,
+                },
+            },
+        }
+
     def diagnose_image(
         self,
         image_bytes: bytes,
@@ -256,10 +350,12 @@ class AIService:
         image_url: Optional[str] = None,
     ) -> ScanDiagnosisResponse:
         """
-        Executes two-stage diagnosis pipeline on raw image bytes:
+        Executes three-stage diagnosis pipeline on raw image bytes:
         Stage 1: Leaf Gatekeeper binary classifier (MobileNetV3-Small) validates foliage presence.
-                 Rejects non-leaf inputs (people, hands, pots, floors, equipment) before disease inference.
-        Stage 2: 6-Class plant disease classifier (MobileNetV3-Small) identifies crop and pathology.
+                 Rejects non-leaf inputs (people, hands, pots, floors, equipment) before crop inference.
+        Stage 2: Crop Identifier & Open-Set Classifier (MobileNetV3-Small) validates supported crop species.
+                 Rejects non-target foliage (lettuce, monstera, cucumber, weeds) and ambiguous leaves.
+        Stage 3: 6-Class plant disease classifier (MobileNetV3-Small) identifies pathology on confirmed crops.
         """
         if not image_bytes:
             raise ValueError("Empty image data provided.")
@@ -325,6 +421,9 @@ class AIService:
                     status="rejected",
                     rejection_reason="non_leaf_detected",
                     gatekeeper_confidence=rejection_confidence,
+                    crop_name="Unknown",
+                    crop_confidence=0.0,
+                    crop_status="rejected",
                 )
                 db.scans[scan_id] = domain_scan
 
@@ -351,11 +450,174 @@ class AIService:
                     status="rejected",
                     rejectionReason="non_leaf_detected",
                     gatekeeperConfidence=rejection_confidence,
+                    cropName="Unknown",
+                    cropConfidence=0.0,
+                    cropStatus="rejected",
                 )
             else:
                 gk_confidence = round(p_leaf, 4)
 
-        # --- Stage 2: 6-Class Disease Classification ---
+        # --- Stage 2: Crop Identification & Open-Set Foliage Validation ---
+        detected_crop: Optional[str] = None
+        crop_confidence: Optional[float] = None
+        crop_status: str = "accepted"
+
+        if settings.AI_CROP_ENABLED:
+            if self.crop_model is None:
+                self._load_crop_model()
+                if self.crop_model is None:
+                    raise RuntimeError("Crop identification service is unavailable.")
+
+            try:
+                crop_tensor = self.preprocess_crop_image(image)
+                with torch.no_grad():
+                    crop_logits = self.crop_model(crop_tensor)
+                    crop_probs = torch.softmax(crop_logits, dim=1)[0].cpu().numpy()
+            except Exception as exc:
+                logger.error(f"Crop identification inference error: {exc}")
+                raise RuntimeError(f"Crop identification failed: {exc}")
+
+            pred_crop_idx = int(np.argmax(crop_probs))
+            p_uns = float(crop_probs[2])
+            pred_crop_prob = float(crop_probs[pred_crop_idx])
+
+            # Case 1: Predicted as unsupported plant species
+            if pred_crop_idx == 2 or p_uns >= 0.50:
+                scan_id = f"scan-{uuid.uuid4().hex[:8]}"
+                timestamp_str = time.strftime("Today, %I:%M %p")
+                resolved_img_url = (
+                    image_url
+                    or f"https://images.unsplash.com/photo-1592417817098-8f3d6910a566?w=600&scan={scan_id}"
+                )
+                rejection_recommendations = [
+                    "VertiFarm AI currently diagnoses coriander and fenugreek crops.",
+                    "Ensure the camera is focused on supported vertical farm foliage.",
+                    "Avoid uploading non-target foliage (e.g. lettuce, monstera, tomato, cucumber, or weeds).",
+                    "Capture a single leaf in uniform diffuse lighting for best accuracy.",
+                ]
+                uns_conf = round(p_uns, 4)
+
+                domain_scan = DomainAIScan(
+                    id=scan_id,
+                    farm_id=farm_id,
+                    user_id=user_id,
+                    plant_type="Unknown",
+                    disease_name="Unsupported Plant Detected",
+                    is_healthy=False,
+                    confidence=0.0,
+                    image_url=resolved_img_url,
+                    timestamp=timestamp_str,
+                    recommendations=rejection_recommendations,
+                    is_leaf=True,
+                    status="rejected",
+                    rejection_reason="unsupported_crop",
+                    gatekeeper_confidence=gk_confidence,
+                    crop_name="Unknown",
+                    crop_confidence=uns_conf,
+                    crop_status="rejected",
+                )
+                db.scans[scan_id] = domain_scan
+
+                return ScanDiagnosisResponse(
+                    id=scan_id,
+                    plantType="Unknown",
+                    diseaseName="Unsupported Plant Detected",
+                    isHealthy=False,
+                    confidence=0.0,
+                    imageUrl=resolved_img_url,
+                    timestamp=timestamp_str,
+                    recommendations=rejection_recommendations,
+                    predictedCrop="Unknown",
+                    predictedDisease="Unsupported Plant Detected",
+                    rawClass="unsupported",
+                    isUncertain=True,
+                    uncertaintyMessage=(
+                        "The uploaded plant foliage does not match supported crops (Coriander or Fenugreek). "
+                        "Disease diagnosis is restricted to supported crops to prevent misdiagnosis."
+                    ),
+                    topPredictions=[],
+                    thresholdApplied=self.crop_threshold,
+                    isLeaf=True,
+                    status="rejected",
+                    rejectionReason="unsupported_crop",
+                    gatekeeperConfidence=gk_confidence,
+                    cropName="Unknown",
+                    cropConfidence=uns_conf,
+                    cropStatus="rejected",
+                )
+
+            # Case 2: Predicted coriander or fenugreek, but confidence below threshold
+            elif pred_crop_prob < self.crop_threshold:
+                scan_id = f"scan-{uuid.uuid4().hex[:8]}"
+                timestamp_str = time.strftime("Today, %I:%M %p")
+                resolved_img_url = (
+                    image_url
+                    or f"https://images.unsplash.com/photo-1592417817098-8f3d6910a566?w=600&scan={scan_id}"
+                )
+                rejection_recommendations = [
+                    "Crop classification confidence is below the required certainty threshold.",
+                    "Position the camera 10–20 cm directly above a single healthy or diseased leaf.",
+                    "Ensure adequate, non-reflective lighting across the plant surface.",
+                    "Avoid partial occlusions, extreme blur, or multiple overlapping crop species.",
+                ]
+                unc_conf = round(pred_crop_prob, 4)
+
+                domain_scan = DomainAIScan(
+                    id=scan_id,
+                    farm_id=farm_id,
+                    user_id=user_id,
+                    plant_type="Unknown",
+                    disease_name="Unable to Identify Crop",
+                    is_healthy=False,
+                    confidence=0.0,
+                    image_url=resolved_img_url,
+                    timestamp=timestamp_str,
+                    recommendations=rejection_recommendations,
+                    is_leaf=True,
+                    status="rejected",
+                    rejection_reason="uncertain_crop",
+                    gatekeeper_confidence=gk_confidence,
+                    crop_name="Unknown",
+                    crop_confidence=unc_conf,
+                    crop_status="uncertain",
+                )
+                db.scans[scan_id] = domain_scan
+
+                return ScanDiagnosisResponse(
+                    id=scan_id,
+                    plantType="Unknown",
+                    diseaseName="Unable to Identify Crop",
+                    isHealthy=False,
+                    confidence=0.0,
+                    imageUrl=resolved_img_url,
+                    timestamp=timestamp_str,
+                    recommendations=rejection_recommendations,
+                    predictedCrop="Unknown",
+                    predictedDisease="Unable to Identify Crop",
+                    rawClass="uncertain",
+                    isUncertain=True,
+                    uncertaintyMessage=(
+                        f"Crop identification confidence ({pred_crop_prob * 100:.1f}%) is below the required "
+                        f"diagnostic threshold ({self.crop_threshold * 100:.0f}%). Foliage identity is inconclusive."
+                    ),
+                    topPredictions=[],
+                    thresholdApplied=self.crop_threshold,
+                    isLeaf=True,
+                    status="rejected",
+                    rejectionReason="uncertain_crop",
+                    gatekeeperConfidence=gk_confidence,
+                    cropName="Unknown",
+                    cropConfidence=unc_conf,
+                    cropStatus="uncertain",
+                )
+
+            # Case 3: Confirmed supported crop
+            else:
+                detected_crop = "Coriander" if pred_crop_idx == 0 else "Fenugreek"
+                crop_confidence = round(pred_crop_prob, 4)
+                crop_status = "accepted"
+
+        # --- Stage 3: 6-Class Disease Classification ---
         # Lazy re-load if model wasn't loaded initially
         if self.model is None:
             self._load_model()
@@ -368,14 +630,24 @@ class AIService:
             logits = self.model(input_tensor)
             probabilities = torch.softmax(logits, dim=1)[0].cpu().numpy()
 
-        pred_idx = int(np.argmax(probabilities))
+        # Restrict candidate diseases to the confirmed crop if Stage 2 identified the crop
+        valid_indices = list(range(len(self.class_names)))
+        if detected_crop == "Coriander":
+            valid_indices = [i for i, name in enumerate(self.class_names) if name.startswith("coriander_")]
+        elif detected_crop == "Fenugreek":
+            valid_indices = [i for i, name in enumerate(self.class_names) if name.startswith("fenugreek_")]
+
+        # Select top disease within the crop-specific valid indices
+        sub_probs = [probabilities[i] for i in valid_indices]
+        sub_best = int(np.argmax(sub_probs))
+        pred_idx = valid_indices[sub_best]
         pred_class = self.class_names[pred_idx]
         confidence = float(probabilities[pred_idx])
 
-        # Top 3 predictions
-        top3_indices = np.argsort(probabilities)[::-1][:3]
+        # Top predictions prioritized by probability within the crop
+        sorted_sub_indices = sorted(valid_indices, key=lambda i: probabilities[i], reverse=True)
         top_predictions: List[PredictionDetail] = []
-        for idx in top3_indices:
+        for idx in sorted_sub_indices[:3]:
             cls_name = self.class_names[idx]
             info = CROP_MAPPING.get(cls_name, {"crop": "Unknown", "disease": cls_name, "is_healthy": False})
             top_predictions.append(
@@ -390,7 +662,7 @@ class AIService:
 
         crop_info = CROP_MAPPING.get(
             pred_class,
-            {"crop": "Unknown", "disease": pred_class, "is_healthy": False, "recommendations": []},
+            {"crop": detected_crop or "Unknown", "disease": pred_class, "is_healthy": False, "recommendations": []},
         )
 
         is_uncertain = confidence < self.uncertainty_threshold
@@ -414,7 +686,7 @@ class AIService:
             id=scan_id,
             farm_id=farm_id,
             user_id=user_id,
-            plant_type=crop_info["crop"],
+            plant_type=detected_crop or crop_info["crop"],
             disease_name=crop_info["disease"],
             is_healthy=crop_info["is_healthy"],
             confidence=round(confidence * 100, 1),
@@ -425,19 +697,22 @@ class AIService:
             status="diagnosed",
             rejection_reason=None,
             gatekeeper_confidence=gk_confidence,
+            crop_name=detected_crop or crop_info["crop"],
+            crop_confidence=crop_confidence,
+            crop_status=crop_status,
         )
         db.scans[scan_id] = domain_scan
 
         return ScanDiagnosisResponse(
             id=scan_id,
-            plantType=crop_info["crop"],
+            plantType=detected_crop or crop_info["crop"],
             diseaseName=crop_info["disease"],
             isHealthy=crop_info["is_healthy"],
             confidence=round(confidence * 100, 1),
             imageUrl=resolved_img_url,
             timestamp=timestamp_str,
             recommendations=crop_info.get("recommendations", []),
-            predictedCrop=crop_info["crop"],
+            predictedCrop=detected_crop or crop_info["crop"],
             predictedDisease=crop_info["disease"],
             rawClass=pred_class,
             isUncertain=is_uncertain,
@@ -448,6 +723,9 @@ class AIService:
             status="diagnosed",
             rejectionReason=None,
             gatekeeperConfidence=gk_confidence,
+            cropName=detected_crop or crop_info["crop"],
+            cropConfidence=crop_confidence,
+            cropStatus=crop_status,
         )
 
     def get_scans(self, user_id: str) -> List[AIScan]:
@@ -470,6 +748,9 @@ class AIService:
                 status=getattr(s, "status", "diagnosed"),
                 rejectionReason=getattr(s, "rejection_reason", None),
                 gatekeeperConfidence=getattr(s, "gatekeeper_confidence", None),
+                cropName=getattr(s, "crop_name", None),
+                cropConfidence=getattr(s, "crop_confidence", None),
+                cropStatus=getattr(s, "crop_status", "accepted"),
             )
             for s in reversed(scans)
         ]
@@ -494,6 +775,9 @@ class AIService:
             status=getattr(s, "status", "diagnosed"),
             rejectionReason=getattr(s, "rejection_reason", None),
             gatekeeperConfidence=getattr(s, "gatekeeper_confidence", None),
+            cropName=getattr(s, "crop_name", None),
+            cropConfidence=getattr(s, "crop_confidence", None),
+            cropStatus=getattr(s, "crop_status", "accepted"),
         )
 
     def get_camera_status(self, user_id: str) -> CameraCapture:

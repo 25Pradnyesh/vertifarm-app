@@ -110,6 +110,9 @@ class AIScan:
     status: str = "diagnosed"
     rejection_reason: Optional[str] = None
     gatekeeper_confidence: Optional[float] = None
+    crop_name: Optional[str] = None
+    crop_confidence: Optional[float] = None
+    crop_status: str = "accepted"
 
 @dataclass
 class CameraCapture:

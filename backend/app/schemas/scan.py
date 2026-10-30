@@ -27,6 +27,9 @@ class AIScan(SchemaBase):
     status: Optional[str] = Field(default="diagnosed", alias="status")
     rejectionReason: Optional[str] = Field(default=None, alias="rejectionReason")
     gatekeeperConfidence: Optional[float] = Field(default=None, alias="gatekeeperConfidence")
+    cropName: Optional[str] = Field(default=None, alias="cropName")
+    cropConfidence: Optional[float] = Field(default=None, alias="cropConfidence")
+    cropStatus: Optional[str] = Field(default="accepted", alias="cropStatus")
 
 
 class ScanDiagnosisResponse(AIScan):
@@ -41,6 +44,9 @@ class ScanDiagnosisResponse(AIScan):
     status: Optional[str] = Field(default="diagnosed", alias="status")
     rejectionReason: Optional[str] = Field(default=None, alias="rejectionReason")
     gatekeeperConfidence: Optional[float] = Field(default=None, alias="gatekeeperConfidence")
+    cropName: Optional[str] = Field(default=None, alias="cropName")
+    cropConfidence: Optional[float] = Field(default=None, alias="cropConfidence")
+    cropStatus: Optional[str] = Field(default="accepted", alias="cropStatus")
 
 
 class ScanDiagnoseJsonRequest(SchemaBase):

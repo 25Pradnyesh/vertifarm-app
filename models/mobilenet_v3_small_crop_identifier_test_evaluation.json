@@ -1,0 +1,126 @@
+{
+  "checkpoint_name": "mobilenet_v3_small_crop_identifier.pth",
+  "test_samples": 110,
+  "overall_accuracy": 0.9090909090909091,
+  "macro_f1": 0.916260919968534,
+  "class_metrics": {
+    "coriander": {
+      "precision": 0.9736842105263158,
+      "recall": 0.8222222222222222,
+      "f1": 0.891566265060241,
+      "support": 45
+    },
+    "fenugreek": {
+      "precision": 0.8461538461538461,
+      "recall": 0.9777777777777777,
+      "f1": 0.9072164948453608,
+      "support": 45
+    },
+    "unsupported": {
+      "precision": 0.95,
+      "recall": 0.95,
+      "f1": 0.95,
+      "support": 20
+    }
+  },
+  "confusion_matrix": [
+    [
+      37,
+      8,
+      0
+    ],
+    [
+      0,
+      44,
+      1
+    ],
+    [
+      1,
+      0,
+      19
+    ]
+  ],
+  "sub_category_breakdown": {
+    "fenugreek_bacterial_blight": {
+      "total": 15,
+      "correct": 14,
+      "predictions": {
+        "fenugreek": 14,
+        "unsupported": 1
+      }
+    },
+    "coriander_bacterial_blight": {
+      "total": 15,
+      "correct": 13,
+      "predictions": {
+        "coriander": 13,
+        "fenugreek": 2
+      }
+    },
+    "coriander_powdery_mildew": {
+      "total": 15,
+      "correct": 9,
+      "predictions": {
+        "coriander": 9,
+        "fenugreek": 6
+      }
+    },
+    "fenugreek_cercospora_leaf_spot": {
+      "total": 15,
+      "correct": 15,
+      "predictions": {
+        "fenugreek": 15
+      }
+    },
+    "coriander_healthy": {
+      "total": 15,
+      "correct": 15,
+      "predictions": {
+        "coriander": 15
+      }
+    },
+    "fenugreek_healthy": {
+      "total": 15,
+      "correct": 15,
+      "predictions": {
+        "fenugreek": 15
+      }
+    },
+    "people_faces": {
+      "total": 6,
+      "correct": 6,
+      "predictions": {
+        "unsupported": 6
+      }
+    },
+    "hands_skin": {
+      "total": 5,
+      "correct": 5,
+      "predictions": {
+        "unsupported": 5
+      }
+    },
+    "greenhouse_infrastructure": {
+      "total": 1,
+      "correct": 1,
+      "predictions": {
+        "unsupported": 1
+      }
+    },
+    "growing_media": {
+      "total": 4,
+      "correct": 4,
+      "predictions": {
+        "unsupported": 4
+      }
+    },
+    "non_target_foliage": {
+      "total": 4,
+      "correct": 3,
+      "predictions": {
+        "unsupported": 3,
+        "coriander": 1
+      }
+    }
+  }
+}
