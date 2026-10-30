@@ -1,0 +1,13 @@
+{
+  "total_samples": 824,
+  "original_samples": 754,
+  "new_samples": 70,
+  "split_distribution": {
+    "train": 564,
+    "val": 110,
+    "test": 110,
+    "review_heldout": 22,
+    "test_expanded": 18
+  },
+  "timestamp": "2026-10-30 13:03:18"
+}

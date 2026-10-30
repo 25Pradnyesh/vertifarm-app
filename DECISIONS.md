@@ -1084,6 +1084,75 @@ Evaluated using `scripts/evaluate_classifier.py` on checkpoint `models/mobilenet
 
 ---
 
+### ADR-023: Three-Stage Inference Architecture, Crop Identification, and Open-Set Foliage Rejection Engine (Phase 6)
+- **Decision ID:** `ADR-023`
+- **Date/Time:** 2026-10-30T12:20:00+05:30
+- **Status:** **VALIDATED & INTEGRATED IN PRODUCTION PIPELINE**
+- **Context:**
+  Following Phase 4 & Phase 5 deployment of the Stage 1 Binary Leaf Gatekeeper, non-leaf vertical farm objects (human faces, hands, trays, framing, media) were successfully prevented from entering disease diagnosis. However, an empirical vulnerability remained: any authentic green leaf that passed Stage 1 was forced into one of six coriander or fenugreek disease classes. If an operator uploaded non-target greenhouse foliage (such as lettuce, monstera, cucumber, tomato, or weeds), the six-class classifier produced confident, erroneous agricultural diagnoses.
+  Phase 6 upgraded the inference architecture to a **three-stage pipeline**:
+  1. Stage 1 (Leaf Gatekeeper): Discriminated foliage vs non-leaf ($P(\text{leaf}) \ge 0.75$).
+  2. Stage 2 (Crop Identifier & Open-Set Engine): Discriminated `coriander` vs `fenugreek` vs `unsupported` foliage ($224 \times 224$ direct resize, balanced class weights, $\tau_{\text{crop}} = 0.70$).
+  3. Stage 3 (Crop-Conditioned Six-Class Disease Model): Evaluated pathology exclusively for confirmed crops, with disease candidate search space conditioned on the identified crop.
+- **Model Training & Hyperparameters (Stage 2):**
+  - **Backbone:** `MobileNetV3-Small` initialized with local ImageNet weights (`MobileNet_V3_Small_Weights.DEFAULT`).
+  - **Head:** `nn.Dropout(p=0.20)` followed by `nn.Linear(1024, 3)`.
+  - **Class Mapping:** `0: coriander`, `1: fenugreek`, `2: unsupported`.
+  - **Class Weights:** Balanced inverse frequency ($w_{\text{cor}} = 0.8127, w_{\text{fen}} = 0.8127, w_{\text{uns}} = 1.8551$) addressing the 512-image training distribution (210 coriander, 210 fenugreek, 92 unsupported).
+  - **Optimization:** AdamW ($\text{lr} = 5 \times 10^{-4}$, weight decay $1 \times 10^{-2}$), CosineAnnealingLR over 15 epochs.
+  - **Checkpoint Selection:** Peak validation Macro F1 (**0.9534**, Val Accuracy: **95.45%** at Epoch 12). Checkpoint saved to `models/mobilenet_v3_small_crop_identifier.pth` (17.64 MiB, SHA-256: `7c12156f...`).
+- **Validation & Held-Out Test Evaluation Results:**
+  - **Validation ($N=110$):** Overall Accuracy **95.45%**, Macro F1 **0.9534**. Coriander F1: **0.9655** (42/45 correct), Fenugreek F1: **0.9474** (45/45 correct), Unsupported F1: **0.9474** (18/20 correct).
+  - **Held-Out Test ($N=110$):** Overall Accuracy **90.91%**, Macro F1 **0.9163**. Coriander F1: **0.8916** (37/45 correct), Fenugreek F1: **0.9072** (44/45 correct), Unsupported F1: **0.9500** (19/20 correct).
+  - **End-to-End Pipeline Performance:**
+    - Non-leaf objects: **100% rejected (15/15 val, 16/16 test)**. Zero reach Stage 2 or Stage 3.
+    - Non-target foliage: **80.0% rejected on val (4/5)** and **75.0% rejected on test (3/4)** across Stage 1 and Stage 2 without invoking disease classification.
+    - Supported crops: **95.6% coriander** and **97.8% fenugreek** admitted on validation; **95.6%** and **91.1%** admitted on test.
+- **Fail-Closed Strategy & Production Integration:**
+  - If crop identifier checkpoint is missing or inference throws a runtime error, `ai_service` raises `RuntimeError` mapped to `HTTP 503 Service Unavailable`.
+  - Rejection payload returned with `HTTP 200`: `status="rejected"`, `rejectionReason="unsupported_crop"` or `"uncertain_crop"`, `cropName="Unknown"`, `diseaseName="Unsupported Plant Detected"` or `"Unable to Identify Crop"`, `topPredictions=[]`.
+  - Mobile client (`app/ai/result.tsx`) displays dedicated unsupported/uncertain crop alert banners, hides disease gauges, and provides a "Retake Leaf Photo" CTA button.
+  - End-to-end inference latency: **22.40 ms** on CPU across all 3 stages.
+- **Validation Outcomes:**
+  - Pytest regression suite: **47 / 47 tests passed in 6.20s** (includes 8 new tests in `test_crop_pipeline.py`).
+  - TypeScript Typecheck (`npx tsc --noEmit`): **0 errors**.
+  - Git Diff Hygiene Check (`git diff --check`): **0 whitespace warnings**.
+
+---
+
+### ADR-024: Dataset Expansion, Foliage Diversity Curation, and Controlled Model Retraining (Phase 7)
+- **Decision ID:** `ADR-024`
+- **Date/Time:** 2026-10-30T14:45:00+05:30
+- **Status:** **VALIDATED & EXPERIMENTAL CANDIDATE ARCHIVED**
+- **Context:**
+  Following Phase 6 deployment of the Stage 2 Crop Identifier (`models/mobilenet_v3_small_crop_identifier.pth`), non-leaf objects were 100% rejected, but non-target companion foliage (such as arugula, kale, weeds) had only 13 training instances, resulting in a 44.44% open-set false acceptance rate on unseen leafy foliage. Phase 7 systematically acquired, curated, and evaluated an expanded dataset to improve generalization under real vertical farming conditions.
+- **Dataset Expansion & Curation:**
+  - Acquired 70 verified real-world images across 9 categories (spinach, basil, mint, arugula, lettuce, tomato, brassica/kale, cucumber, agricultural weeds, and infrastructure) under CC0, CC BY, and CC BY-SA licenses.
+  - Formulated an expanded 16-column manifest `dataset_negative/dataset_expanded_manifest.csv` containing 824 rows, adding `species_detail`.
+  - Non-target foliage in `train` expanded from 13 to 62 images (4.8x increase, total train = 564).
+  - Maintained zero cross-split leakage (0 SHA-256 hash leaks, 0 Group ID leaks).
+  - Preserved original validation ($N=110$) and test ($N=110$) partitions untouched for rigorous baseline benchmarking; created a new independent held-out expanded test partition ($N=18$).
+- **Experimental Model Training & Metrics:**
+  - Checkpoint: `models/experiments/mobilenet_v3_small_crop_identifier_expanded.pth` (17.64 MiB, SHA-256: `50f15153...`).
+  - Best epoch: 8 (Early stopped at Epoch 13); Peak Val Macro F1: **0.9542**.
+  - **New Held-Out Expanded Test Split ($N=18$):**
+    - Baseline Model: Accuracy 55.56% (10/18), Unsupported F1 0.7143.
+    - Expanded Candidate: Accuracy **61.11% (11/18)**, Unsupported F1 **0.7586** (+0.0443).
+    - Achieved **100% rejection on Arugula (2/2)**, **100% rejection on Brassica/Kale (2/2)**, **100% rejection on Weeds (2/2)**, **100% rejection on Spinach (2/2)**, and **100% rejection on Lettuce (2/2)**.
+  - **Original Held-Out Test Split ($N=110$):**
+    - Coriander recall improved from 82.22% to **84.44% (+2.22%)**.
+    - Fenugreek recall fell from 97.78% to **88.89% (-8.89%)** due to borderline similarity between fenugreek leaflets and smooth broadleaf greens.
+- **Safety Gating & Production Promotion Decision:**
+  - Preserved Phase 6 checkpoint `models/mobilenet_v3_small_crop_identifier.pth` in active production to protect fenugreek disease sensitivity.
+  - Archived candidate checkpoint to `models/experiments/mobilenet_v3_small_crop_identifier_expanded.pth`.
+  - Documented future Stage 8 herb separation roadmap (dedicated microgreen contrastive training for basil/mint).
+- **Validation Outcomes:**
+  - Pytest regression suite: **53 / 53 tests passed in 6.84s** (includes 6 new tests in `test_expanded_dataset.py`).
+  - TypeScript Typecheck (`npx tsc --noEmit`): **0 errors**.
+  - Git Diff Hygiene Check (`git diff --check`): **0 whitespace warnings**.
+
+---
+
 ## 3. Chronological Change History
 
 | Date / Time (IST) | Change ID | Files Changed | Summary of Change | Reason | Validation Status |
@@ -1116,6 +1185,8 @@ Evaluated using `scripts/evaluate_classifier.py` on checkpoint `models/mobilenet
 | 2026-10-30 04:30 | `CHG-026` | `scripts/train_gatekeeper.py`, `backend/tests/test_gatekeeper_model.py`, `models/mobilenet_v3_small_leaf_gatekeeper.pth`, `models/*gatekeeper*`, `docs/GATEKEEPER_TRAINING_AND_EVALUATION_REPORT.md`, `DECISIONS.md` | Executed Phase 3 binary leaf gatekeeper training and evaluation; achieved 97.27% test accuracy, 100% leaf TPR (0% FRR), 85% non-leaf TNR (100% rejection on faces, hands, trays); built 6 pytest model unit tests (19/19 passing total); formulated Phase 4 integration specification. | Train and evaluate Stage 1 binary gatekeeper. | **VALIDATED (Phase 3 Complete)** |
 | 2026-10-30 04:55 | `CHG-027` | `backend/app/core/config.py`, `backend/app/schemas/scan.py`, `backend/app/models/domain.py`, `backend/app/services/ai_service.py`, `backend/tests/test_gatekeeper_pipeline.py`, `backend/tests/test_scans.py`, `types/index.ts`, `services/aiService.ts`, `app/ai/result.tsx`, `DECISIONS.md`, `docs/GATEKEEPER_INTEGRATION_REPORT.md` | Integrated two-stage inference pipeline into FastAPI and mobile app; Stage 1 gatekeeper rejects non-leaf images with HTTP 200 structured payload; fail-closed on missing/corrupt weights; built 9 pytest pipeline tests (38/38 passing total); updated mobile UI to render rejection guidance banner and CTA. | Integrate Stage 1 leaf gatekeeper into FastAPI backend and mobile frontend (Phase 4). | **VALIDATED (Phase 4 Complete)** |
 | 2026-10-30 10:48 | `CHG-028` | `docs/GATEKEEPER_ROBUSTNESS_REPORT.md`, `models/gatekeeper_phase5_robustness_evaluation.json`, `backend/tests/test_gatekeeper_pipeline.py`, `DECISIONS.md` | Executed Phase 5 gatekeeper robustness, validation threshold calibration, non-target foliage audit, mixed-scene stress testing, CPU latency benchmark, and dataset integrity verification; confirmed production threshold 0.75; added mixed-scene regression test; verified 39/39 passing pytest suite. | Robustness, edge-case evaluation, and reliability benchmark of leaf gatekeeper (Phase 5). | **VALIDATED (Phase 5 Complete)** |
+| 2026-10-30 12:25 | `CHG-029` | `scripts/train_crop_identifier.py`, `models/mobilenet_v3_small_crop_identifier.pth`, `models/*crop_identifier*`, `backend/app/core/config.py`, `backend/app/schemas/scan.py`, `backend/app/models/domain.py`, `backend/app/services/ai_service.py`, `backend/tests/test_crop_pipeline.py`, `types/index.ts`, `services/aiService.ts`, `app/ai/result.tsx`, `docs/CROP_IDENTIFICATION_AND_OPEN_SET_REPORT.md`, `DECISIONS.md` | Executed Phase 6 crop identification and open-set foliage rejection; trained 3-class MobileNetV3-Small (95.45% val acc, 90.91% test acc); integrated three-stage pipeline into FastAPI and mobile app; conditioned disease model on identified crop; built 8 pytest pipeline tests (47/47 passing total). | Crop identification and open-set recognition to prevent unsupported species from entering disease classification (Phase 6). | **VALIDATED (Phase 6 Complete)** |
+| 2026-10-30 14:45 | `CHG-030` | `scripts/curate_expanded_dataset.py`, `scripts/train_expanded_crop_identifier.py`, `dataset_negative/dataset_expanded_manifest.csv`, `dataset_negative/dataset_expanded_summary.json`, `dataset_negative/raw_expanded/`, `models/experiments/mobilenet_v3_small_crop_identifier_expanded.pth`, `models/experiments/*`, `backend/tests/test_expanded_dataset.py`, `docs/DATASET_EXPANSION_AND_MODEL_IMPROVEMENT_REPORT.md`, `DECISIONS.md` | Executed Phase 7 dataset expansion & model improvement; curated 70 new images (824 total); expanded non-target foliage from 13 to 62 in train; trained experimental candidate reaching 0.9542 Val F1; achieved 100% rejection on arugula, brassica, weeds, spinach, lettuce (+5.55% OOD accuracy); built 6 pytest dataset tests (53/53 passing total); archived experimental candidate. | Expand dataset diversity and improve open-set foliage rejection without regressing production models (Phase 7). | **VALIDATED (Phase 7 Complete)** |
 
 ---
 
@@ -1129,6 +1200,8 @@ Evaluated using `scripts/evaluate_classifier.py` on checkpoint `models/mobilenet
 | `EXP-004` (Offline Augmented Combined) | `2a04bfb6...` (combined manifest)<br>`d36aa18b...` (aug manifest) | 4,200 train (420 orig + 3,780 aug) / 90 val / 90 test | `MobileNetV3-Small` (2.54M params) | 9 Distinct Techniques Offline (Rot 20°, H-Flip 0.5, V-Flip 0.2, Brightness 15%, Contrast 15%, Crop 12%, Trans 8%, Blur, Noise). Online: `none`. | 42 | AdamW (lr=5e-4 head, 1e-4 backbone), CosineAnneal, 8 epochs (early stop) | 0.8998 (Ep 2) | 84.44% | 0.8358 | Strong validation F1 (0.8998). Fenugreek Blight F1 reached 0.9677 (100% recall), but PM recall fell to 46.67% due to lack of regularization and borderline logits. |
 | `EXP-005` (Cluster-Weighted Regularized) | `2a04bfb6...` (combined manifest)<br>`d36aa18b...` (aug manifest) | 4,200 train (420 orig + 3,780 aug) / 90 val / 90 test | `MobileNetV3-Small` (2.54M params) | 9 Distinct Techniques Offline. Online: `none`. | 42 | AdamW (lr=5e-4 head, 1e-4 backbone, decay 0.02), CosineAnneal, 15 epochs. Class weights: `[1.02, 1.00, 2.02, 1.16, 1.16, 1.08]`, Label Smooth 0.10, Dropout 0.30 | **0.9336** (Ep 10) | **92.22%** | **0.9209** | **NEW CHAMPION CHECKPOINT.** Test accuracy surged to 92.22% (+6.66% over Baseline). Powdery mildew recall surged from 53.3% to **93.33% (14/15 correct)**. Misclassifications halved to 7/90 (0 confident errors). Candidate for production deployment in Phase G. |
 | `EXP-006` (Binary Leaf Gatekeeper) | `634c2865...` (gatekeeper manifest) | 512 train (420 leaf, 92 non-leaf) / 110 val / 110 test | `MobileNetV3-Small` (2.54M params, Binary head) | Train-only: H-Flip 0.5, V-Flip 0.2, Rot 15°, ColorJitter 0.10. Eval: purely deterministic resize/norm. | 42 | AdamW (lr=5e-4, decay 1e-2), CosineAnneal, 15 epochs. Class weights: `[2.7826, 0.6095]` (balanced) | **0.9682** (Ep 11) | **97.27%** | **0.9513** | **EXPERIMENTAL GATEKEEPER VALIDATED.** Reached 100% leaf TPR (90/90 leaves admitted, 0% FRR) and 85% non-leaf TNR (17/20 non-leaves rejected, 100% on faces, hands, trays). Latency: 10.67ms on CPU. Production candidate for two-stage inference pipeline in Phase 4. |
+| `EXP-007` (Crop Identifier & Open-Set) | `634c2865...` (gatekeeper manifest) | 512 train (210 cor, 210 fen, 92 uns) / 110 val / 110 test | `MobileNetV3-Small` (2.54M params, 3-class head) | Train-only: H-Flip 0.5, V-Flip 0.2, Rot 15°, ColorJitter 0.10. Eval: purely deterministic resize/norm. | 42 | AdamW (lr=5e-4, decay 1e-2), CosineAnneal, 15 epochs. Class weights: `[0.8127, 0.8127, 1.8551]` (balanced) | **0.9534** (Ep 12) | **90.91%** | **0.9163** | **STAGE 2 CROP IDENTIFIER INTEGRATED.** 95.45% val acc, 90.91% test acc. Non-leaf 100% filtered, non-target foliage 75-80% filtered, supported crops admitted at 91-98%. Integrated in 3-stage pipeline. |
+| `EXP-008` (Expanded Foliage Candidate) | `e4ba1fb7...` (expanded manifest) | 564 train (210 cor, 210 fen, 144 uns — 62 foliage) / 110 val / 110 test / 18 test_exp | `MobileNetV3-Small` (2.54M params, 3-class head) | Train-only: H-Flip 0.5, V-Flip 0.2, Rot 15°, ColorJitter 0.10. Eval: purely deterministic resize/norm. | 42 | AdamW (lr=5e-4, decay 1e-2), CosineAnneal, 13 epochs (early stop). Class weights: `[0.8952, 0.8952, 1.3056]` (balanced) | **0.9542** (Ep 8) | 87.27% (orig) / **61.11%** (exp) | 0.8779 (orig) / **0.7586** (exp F1) | **EXPERIMENTAL CANDIDATE ARCHIVED.** Reached 100% rejection on arugula, brassica, weeds, spinach, lettuce (+5.55% OOD acc). Coriander recall rose to 84.44%; fenugreek recall 88.89%. Retained EXP-007 in production; archived EXP-008. |
 
 ---
 

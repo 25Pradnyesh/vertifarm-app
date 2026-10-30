@@ -76,3 +76,4 @@ dataset_augmented/
 
 # Curated Negative Dataset Images (Binaries ignored, manifests tracked)
 dataset_negative/raw/
+dataset_negative/raw_expanded/

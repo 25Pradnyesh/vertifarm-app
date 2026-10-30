@@ -1,0 +1,427 @@
+{
+  "original_test_split": {
+    "accuracy": 0.8727272727272727,
+    "macro_f1": 0.8779260907180818,
+    "confusion_matrix": [
+      [
+        38,
+        7,
+        0
+      ],
+      [
+        3,
+        40,
+        2
+      ],
+      [
+        1,
+        1,
+        18
+      ]
+    ],
+    "species_breakdown": {
+      "coriander_bacterial_blight": {
+        "total": 15,
+        "correct": 14,
+        "accuracy": 93.33,
+        "predictions": {
+          "coriander": 14,
+          "fenugreek": 1
+        }
+      },
+      "coriander_healthy": {
+        "total": 15,
+        "correct": 15,
+        "accuracy": 100.0,
+        "predictions": {
+          "coriander": 15
+        }
+      },
+      "coriander_powdery_mildew": {
+        "total": 15,
+        "correct": 9,
+        "accuracy": 60.0,
+        "predictions": {
+          "coriander": 9,
+          "fenugreek": 6
+        }
+      },
+      "fenugreek_bacterial_blight": {
+        "total": 15,
+        "correct": 12,
+        "accuracy": 80.0,
+        "predictions": {
+          "fenugreek": 12,
+          "unsupported": 1,
+          "coriander": 2
+        }
+      },
+      "fenugreek_cercospora_leaf_spot": {
+        "total": 15,
+        "correct": 14,
+        "accuracy": 93.33,
+        "predictions": {
+          "fenugreek": 14,
+          "coriander": 1
+        }
+      },
+      "fenugreek_healthy": {
+        "total": 15,
+        "correct": 14,
+        "accuracy": 93.33,
+        "predictions": {
+          "fenugreek": 14,
+          "unsupported": 1
+        }
+      },
+      "greenhouse_infrastructure": {
+        "total": 1,
+        "correct": 1,
+        "accuracy": 100.0,
+        "predictions": {
+          "unsupported": 1
+        }
+      },
+      "growing_media": {
+        "total": 4,
+        "correct": 4,
+        "accuracy": 100.0,
+        "predictions": {
+          "unsupported": 4
+        }
+      },
+      "hands_skin": {
+        "total": 5,
+        "correct": 4,
+        "accuracy": 80.0,
+        "predictions": {
+          "unsupported": 4,
+          "fenugreek": 1
+        }
+      },
+      "non_target_foliage": {
+        "total": 4,
+        "correct": 3,
+        "accuracy": 75.0,
+        "predictions": {
+          "unsupported": 3,
+          "coriander": 1
+        }
+      },
+      "people_faces": {
+        "total": 6,
+        "correct": 6,
+        "accuracy": 100.0,
+        "predictions": {
+          "unsupported": 6
+        }
+      }
+    }
+  },
+  "expanded_test_split": {
+    "accuracy": 0.6111111111111112,
+    "macro_f1": 0.2528735632183908,
+    "confusion_matrix": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        5,
+        2,
+        11
+      ]
+    ],
+    "species_breakdown": {
+      "arugula": {
+        "total": 2,
+        "correct": 2,
+        "accuracy": 100.0,
+        "predictions": {
+          "unsupported": 2
+        }
+      },
+      "basil": {
+        "total": 2,
+        "correct": 0,
+        "accuracy": 0.0,
+        "predictions": {
+          "fenugreek": 1,
+          "coriander": 1
+        }
+      },
+      "brassica": {
+        "total": 2,
+        "correct": 2,
+        "accuracy": 100.0,
+        "predictions": {
+          "unsupported": 2
+        }
+      },
+      "cucumber": {
+        "total": 1,
+        "correct": 0,
+        "accuracy": 0.0,
+        "predictions": {
+          "coriander": 1
+        }
+      },
+      "lettuce": {
+        "total": 2,
+        "correct": 2,
+        "accuracy": 100.0,
+        "predictions": {
+          "unsupported": 2
+        }
+      },
+      "mint": {
+        "total": 2,
+        "correct": 0,
+        "accuracy": 0.0,
+        "predictions": {
+          "coriander": 1,
+          "fenugreek": 1
+        }
+      },
+      "none": {
+        "total": 1,
+        "correct": 1,
+        "accuracy": 100.0,
+        "predictions": {
+          "unsupported": 1
+        }
+      },
+      "spinach": {
+        "total": 2,
+        "correct": 2,
+        "accuracy": 100.0,
+        "predictions": {
+          "unsupported": 2
+        }
+      },
+      "tomato": {
+        "total": 2,
+        "correct": 0,
+        "accuracy": 0.0,
+        "predictions": {
+          "coriander": 2
+        }
+      },
+      "weeds": {
+        "total": 2,
+        "correct": 2,
+        "accuracy": 100.0,
+        "predictions": {
+          "unsupported": 2
+        }
+      }
+    }
+  },
+  "combined_test_split": {
+    "accuracy": 0.8359375,
+    "macro_f1": 0.8362573099415206,
+    "confusion_matrix": [
+      [
+        38,
+        7,
+        0
+      ],
+      [
+        3,
+        40,
+        2
+      ],
+      [
+        6,
+        3,
+        29
+      ]
+    ],
+    "species_breakdown": {
+      "arugula": {
+        "total": 2,
+        "correct": 2,
+        "accuracy": 100.0,
+        "predictions": {
+          "unsupported": 2
+        }
+      },
+      "basil": {
+        "total": 2,
+        "correct": 0,
+        "accuracy": 0.0,
+        "predictions": {
+          "fenugreek": 1,
+          "coriander": 1
+        }
+      },
+      "brassica": {
+        "total": 2,
+        "correct": 2,
+        "accuracy": 100.0,
+        "predictions": {
+          "unsupported": 2
+        }
+      },
+      "coriander_bacterial_blight": {
+        "total": 15,
+        "correct": 14,
+        "accuracy": 93.33,
+        "predictions": {
+          "coriander": 14,
+          "fenugreek": 1
+        }
+      },
+      "coriander_healthy": {
+        "total": 15,
+        "correct": 15,
+        "accuracy": 100.0,
+        "predictions": {
+          "coriander": 15
+        }
+      },
+      "coriander_powdery_mildew": {
+        "total": 15,
+        "correct": 9,
+        "accuracy": 60.0,
+        "predictions": {
+          "coriander": 9,
+          "fenugreek": 6
+        }
+      },
+      "cucumber": {
+        "total": 1,
+        "correct": 0,
+        "accuracy": 0.0,
+        "predictions": {
+          "coriander": 1
+        }
+      },
+      "fenugreek_bacterial_blight": {
+        "total": 15,
+        "correct": 12,
+        "accuracy": 80.0,
+        "predictions": {
+          "fenugreek": 12,
+          "unsupported": 1,
+          "coriander": 2
+        }
+      },
+      "fenugreek_cercospora_leaf_spot": {
+        "total": 15,
+        "correct": 14,
+        "accuracy": 93.33,
+        "predictions": {
+          "fenugreek": 14,
+          "coriander": 1
+        }
+      },
+      "fenugreek_healthy": {
+        "total": 15,
+        "correct": 14,
+        "accuracy": 93.33,
+        "predictions": {
+          "fenugreek": 14,
+          "unsupported": 1
+        }
+      },
+      "greenhouse_infrastructure": {
+        "total": 1,
+        "correct": 1,
+        "accuracy": 100.0,
+        "predictions": {
+          "unsupported": 1
+        }
+      },
+      "growing_media": {
+        "total": 4,
+        "correct": 4,
+        "accuracy": 100.0,
+        "predictions": {
+          "unsupported": 4
+        }
+      },
+      "hands_skin": {
+        "total": 5,
+        "correct": 4,
+        "accuracy": 80.0,
+        "predictions": {
+          "unsupported": 4,
+          "fenugreek": 1
+        }
+      },
+      "lettuce": {
+        "total": 2,
+        "correct": 2,
+        "accuracy": 100.0,
+        "predictions": {
+          "unsupported": 2
+        }
+      },
+      "mint": {
+        "total": 2,
+        "correct": 0,
+        "accuracy": 0.0,
+        "predictions": {
+          "coriander": 1,
+          "fenugreek": 1
+        }
+      },
+      "non_target_foliage": {
+        "total": 4,
+        "correct": 3,
+        "accuracy": 75.0,
+        "predictions": {
+          "unsupported": 3,
+          "coriander": 1
+        }
+      },
+      "none": {
+        "total": 1,
+        "correct": 1,
+        "accuracy": 100.0,
+        "predictions": {
+          "unsupported": 1
+        }
+      },
+      "people_faces": {
+        "total": 6,
+        "correct": 6,
+        "accuracy": 100.0,
+        "predictions": {
+          "unsupported": 6
+        }
+      },
+      "spinach": {
+        "total": 2,
+        "correct": 2,
+        "accuracy": 100.0,
+        "predictions": {
+          "unsupported": 2
+        }
+      },
+      "tomato": {
+        "total": 2,
+        "correct": 0,
+        "accuracy": 0.0,
+        "predictions": {
+          "coriander": 2
+        }
+      },
+      "weeds": {
+        "total": 2,
+        "correct": 2,
+        "accuracy": 100.0,
+        "predictions": {
+          "unsupported": 2
+        }
+      }
+    }
+  }
+}

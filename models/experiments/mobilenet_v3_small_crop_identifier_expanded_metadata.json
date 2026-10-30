@@ -1,0 +1,37 @@
+{
+  "checkpoint_name": "mobilenet_v3_small_crop_identifier_expanded.pth",
+  "checkpoint_sha256": "50f151539be55c237c7e28655e337b12c17db32d4115545620d9541726b196c6",
+  "manifest_sha256": "e4ba1fb7f316d71fd547ffdfdd091f1a9d7e097fe1780c81381087fa265be235",
+  "model_architecture": "mobilenet_v3_small",
+  "num_classes": 3,
+  "class_mapping": {
+    "coriander": 0,
+    "fenugreek": 1,
+    "unsupported": 2
+  },
+  "hyperparameters": {
+    "epochs": 15,
+    "best_epoch": 8,
+    "batch_size": 32,
+    "learning_rate": 0.0005,
+    "weight_decay": 0.01,
+    "dropout": 0.2,
+    "class_weights": [
+      0.8952380952380953,
+      0.8952380952380953,
+      1.3055555555555556
+    ],
+    "seed": 42
+  },
+  "dataset_summary": {
+    "train_samples": 564,
+    "val_samples": 110,
+    "train_counts_by_crop": {
+      "coriander": 210,
+      "fenugreek": 210,
+      "unsupported": 144
+    }
+  },
+  "best_val_macro_f1": 0.9541606541606541,
+  "training_duration_s": 4143.82
+}
