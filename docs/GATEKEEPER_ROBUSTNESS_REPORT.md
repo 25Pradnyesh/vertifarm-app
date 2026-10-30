@@ -245,3 +245,4 @@ Collect and verify 300 additional images before Stage 7:
 
 **Overall Verdict:** **PRODUCTION CANDIDATE — READY FOR CONTROLLED PILOT DEPLOYMENT.**
 The two-stage pipeline completely eliminates the critical bug where human faces and hardware receive disease labels. Operational instructions should advise operators to capture close-up canopy shots of coriander and fenugreek.
+
