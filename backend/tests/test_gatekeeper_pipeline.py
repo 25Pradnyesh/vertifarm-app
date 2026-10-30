@@ -219,3 +219,23 @@ def test_fail_closed_when_gatekeeper_inference_crashes(client, auth_headers):
             assert response.status_code == 503
             assert "Gatekeeper leaf validation failed" in response.json()["detail"]
             assert mock_disease_model.call_count == 0
+
+
+def test_mixed_scene_rejected_at_stage1_without_invoking_stage2(client, auth_headers):
+    """Verify that a mixed scene (person in greenhouse garden) is rejected at Stage 1."""
+    mixed_path = _get_fixture_image("dataset_negative/raw/mixed_scenes/*1927*.*")
+
+    with patch.object(ai_service, "model", wraps=ai_service.model) as mock_disease_model:
+        with open(mixed_path, "rb") as f:
+            response = client.post(
+                "/api/v1/ai/scans/diagnose",
+                headers=auth_headers,
+                files={"file": (mixed_path.name, f, "image/jpeg")},
+            )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert mock_disease_model.call_count == 0
+        assert data["isLeaf"] is False
+        assert data["status"] == "rejected"
+        assert data["rejectionReason"] == "non_leaf_detected"
