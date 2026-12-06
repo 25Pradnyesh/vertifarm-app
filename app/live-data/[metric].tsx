@@ -174,6 +174,8 @@ export default function LiveDataScreen() {
               style={[styles.rangePill, isActive && styles.rangePillActive]}
               onPress={() => setActiveRange(range)}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isActive }}
             >
               <Text style={[styles.rangeText, isActive && styles.rangeTextActive]}>
                 {range}

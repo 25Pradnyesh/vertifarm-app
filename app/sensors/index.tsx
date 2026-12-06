@@ -10,15 +10,46 @@ import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { sensorService } from '../../services/sensorService';
-import { SensorDevice } from '../../types';
+import { SensorDevice, StatusLevel } from '../../types';
+
+const DEVICE_STATUS: Record<SensorDevice['status'], { level: StatusLevel; label: string }> = {
+  active: { level: 'healthy', label: 'Active' },
+  warning: { level: 'warning', label: 'Check' },
+  offline: { level: 'offline', label: 'Offline' },
+};
 
 export default function SensorStatusScreen() {
   const router = useRouter();
   const [sensors, setSensors] = useState<SensorDevice[]>([]);
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
 
-  useEffect(() => {
-    sensorService.getSensorDevices().then(setSensors);
-  }, []);
+  const loadSensors = () => {
+    setLoadState('loading');
+    sensorService
+      .getSensorDevices()
+      .then((devices) => {
+        setSensors(devices);
+        setUpdatedAt(new Date());
+        setLoadState('ready');
+      })
+      .catch(() => setLoadState('error'));
+  };
+
+  useEffect(loadSensors, []);
+
+  const offlineCount = sensors.filter((s) => s.status === 'offline').length;
+  const warningCount = sensors.filter((s) => s.status === 'warning').length;
+  const banner =
+    loadState === 'loading'
+      ? { icon: 'sync-outline' as const, tone: colors.status.info, title: 'Checking sensors…' }
+      : loadState === 'error'
+        ? { icon: 'cloud-offline-outline' as const, tone: colors.status.critical, title: 'Unable to load sensors' }
+        : offlineCount > 0
+          ? { icon: 'alert-circle' as const, tone: colors.status.critical, title: `${offlineCount} of ${sensors.length} sensors offline` }
+          : warningCount > 0
+            ? { icon: 'warning' as const, tone: colors.status.warning, title: `${warningCount} of ${sensors.length} sensors need a check` }
+            : { icon: 'checkmark-circle' as const, tone: colors.status.healthy, title: 'All sensors reporting' };
 
   const getSensorIcon = (metric: string) => {
     switch (metric) {
@@ -42,15 +73,15 @@ export default function SensorStatusScreen() {
   const getSensorIconBg = (metric: string) => {
     switch (metric) {
       case 'temperature':
-        return '#FEE2E2';
+        return colors.metricsSurface.temperature;
       case 'soilMoisture':
-        return '#E0F2FE';
+        return colors.metricsSurface.soilMoisture;
       case 'ph':
-        return '#F3E8FF';
+        return colors.metricsSurface.ph;
       case 'tds':
-        return '#CCFBF1';
+        return colors.metricsSurface.tds;
       case 'light':
-        return '#FEF3C7';
+        return colors.metricsSurface.light;
       case 'camera':
         return colors.primaryMuted;
       default:
@@ -67,6 +98,8 @@ export default function SensorStatusScreen() {
             style={styles.backButton}
             onPress={() => router.back()}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
           >
             <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
           </TouchableOpacity>
@@ -78,6 +111,8 @@ export default function SensorStatusScreen() {
             style={styles.actionIcon}
             onPress={() => router.push('/sensors/add')}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            accessibilityRole="button"
+            accessibilityLabel="Add sensor"
           >
             <Ionicons name="add-circle-outline" size={24} color={colors.primary} />
           </TouchableOpacity>
@@ -85,6 +120,8 @@ export default function SensorStatusScreen() {
             style={styles.actionIcon}
             onPress={() => router.push('/ai/camera')}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            accessibilityRole="button"
+            accessibilityLabel="Scan a leaf"
           >
             <Ionicons name="scan-outline" size={22} color={colors.textPrimary} />
           </TouchableOpacity>
@@ -92,11 +129,24 @@ export default function SensorStatusScreen() {
       </View>
 
       {/* Top Health Status Banner */}
-      <View style={styles.statusBanner}>
-        <Ionicons name="checkmark-circle" size={28} color={colors.leafGreen} />
+      <View
+        style={[styles.statusBanner, { backgroundColor: banner.tone.background, borderColor: banner.tone.border }]}
+        accessibilityRole="summary"
+      >
+        <Ionicons name={banner.icon} size={28} color={banner.tone.primary} />
         <View style={styles.bannerTextContainer}>
-          <Text style={styles.bannerTitle}>All systems operational</Text>
-          <Text style={styles.bannerSubtitle}>Last updated: 10:30 AM</Text>
+          <Text style={[styles.bannerTitle, { color: banner.tone.text }]}>{banner.title}</Text>
+          {loadState === 'error' ? (
+            <TouchableOpacity onPress={loadSensors} accessibilityRole="button">
+              <Text style={styles.retryText}>Try again</Text>
+            </TouchableOpacity>
+          ) : (
+            updatedAt && (
+              <Text style={styles.bannerSubtitle}>
+                Updated {updatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+              </Text>
+            )
+          )}
         </View>
       </View>
 
@@ -120,8 +170,8 @@ export default function SensorStatusScreen() {
               </View>
 
               <Badge
-                status="healthy"
-                label="Active"
+                status={DEVICE_STATUS[sensor.status].level}
+                label={DEVICE_STATUS[sensor.status].label}
                 variant="subtle"
                 style={styles.activeBadge}
               />
@@ -165,9 +215,7 @@ const styles = StyleSheet.create({
   statusBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#E8F5E9',
     borderWidth: 1,
-    borderColor: '#C8E6C9',
     borderRadius: radii.card,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
@@ -178,13 +226,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   bannerTitle: {
-    fontSize: 15,
+    fontSize: typography.fontSize.bodyLarge,
     fontWeight: typography.fontWeight.bold,
-    color: '#1B5E20',
   },
   bannerSubtitle: {
-    fontSize: 12,
-    color: '#388E3C',
+    fontSize: typography.fontSize.caption,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  retryText: {
+    fontSize: typography.fontSize.caption,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.primary,
+    textDecorationLine: 'underline',
     marginTop: 2,
   },
   sensorList: {

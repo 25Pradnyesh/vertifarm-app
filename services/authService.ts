@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import { AuthSessionResult } from 'expo-auth-session';
 import { AuthUser } from '../types';
 import { config } from '../constants/config';
-import { apiClient } from './apiClient';
+import { apiClient, canUseDemoFallback } from './apiClient';
 
 const STORAGE_KEY = '@vertifarm_user_session';
 
@@ -343,7 +343,7 @@ export const authService = {
           return user;
         } catch (backendErr) {
           console.warn('[authService] Backend Google auth exchange failed:', backendErr);
-          if (!config.demoMode) {
+          if (!canUseDemoFallback(backendErr)) {
             throw backendErr;
           }
         }
@@ -397,7 +397,7 @@ export const authService = {
         await this.saveSession(authUser);
         return authUser;
       } catch (err: any) {
-        if (!config.demoMode) {
+        if (!canUseDemoFallback(err)) {
           throw err;
         }
         console.warn('[authService] Backend login failed, falling back to demo mode:', err);
@@ -456,7 +456,7 @@ export const authService = {
         await this.saveSession(authUser);
         return authUser;
       } catch (err: any) {
-        if (!config.demoMode) {
+        if (!canUseDemoFallback(err)) {
           throw err;
         }
         console.warn('[authService] Backend signup failed, falling back to demo mode:', err);

@@ -3,11 +3,11 @@ import { AIScan, CameraCapture } from '../../types';
 export const mockScans: AIScan[] = [
   {
     id: 'scan-1',
-    plantType: 'Tomato Plant',
-    diseaseName: 'Leaf Spot',
+    plantType: 'Coriander',
+    diseaseName: 'Powdery Mildew',
     isHealthy: false,
     confidence: 92.6,
-    imageUrl: 'https://images.unsplash.com/photo-1592417817098-8f3d6910a566?w=600',
+    imageUrl: '', // no captured photo in demo data; UI shows a placeholder
     timestamp: 'Today, 10:28 AM',
     recommendations: [
       'Remove affected leaves immediately',
@@ -19,11 +19,11 @@ export const mockScans: AIScan[] = [
   },
   {
     id: 'scan-2',
-    plantType: 'Lettuce Plant',
-    diseaseName: 'Powdery Mildew',
+    plantType: 'Fenugreek',
+    diseaseName: 'Cercospora Leaf Spot',
     isHealthy: false,
     confidence: 87.3,
-    imageUrl: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=600',
+    imageUrl: '', // no captured photo in demo data; UI shows a placeholder
     timestamp: 'Yesterday, 04:15 PM',
     recommendations: [
       'Isolate infected plants if possible',
@@ -34,11 +34,11 @@ export const mockScans: AIScan[] = [
   },
   {
     id: 'scan-3',
-    plantType: 'Lettuce Plant',
+    plantType: 'Fenugreek',
     diseaseName: 'Healthy',
     isHealthy: true,
     confidence: 98.1,
-    imageUrl: 'https://images.unsplash.com/photo-1550989460-0adf9ea622e2?w=600',
+    imageUrl: '', // no captured photo in demo data; UI shows a placeholder
     timestamp: '24 May 2025, 11:30 AM',
     recommendations: [
       'Plant is in healthy state',

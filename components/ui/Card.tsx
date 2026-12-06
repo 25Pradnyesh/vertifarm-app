@@ -10,6 +10,8 @@ interface CardProps {
   padding?: 'none' | 'small' | 'medium' | 'large';
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
 }
 
 export function Card({
@@ -18,6 +20,8 @@ export function Card({
   padding = 'medium',
   onPress,
   style,
+  accessibilityLabel,
+  accessibilityHint,
 }: CardProps) {
   const cardStyles: StyleProp<ViewStyle> = [
     styles.base,
@@ -35,7 +39,14 @@ export function Card({
 
   if (onPress) {
     return (
-      <TouchableOpacity style={cardStyles} onPress={onPress} activeOpacity={0.8}>
+      <TouchableOpacity
+        style={cardStyles}
+        onPress={onPress}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint={accessibilityHint}
+      >
         {children}
       </TouchableOpacity>
     );

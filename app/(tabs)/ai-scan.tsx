@@ -66,17 +66,23 @@ export default function AIScanScreen() {
         {scans.map((scan) => (
           <TouchableOpacity
             key={scan.id}
-            onPress={() => router.push('/ai/result')}
+            onPress={() => router.push({ pathname: '/ai/result', params: { id: scan.id } })}
             activeOpacity={0.7}
           >
             <Card variant="default" padding="medium" style={styles.scanCard}>
               <View style={styles.scanRow}>
                 {/* Plant Thumbnail */}
-                <Image
-                  source={{ uri: scan.imageUrl }}
-                  style={styles.scanThumbnail}
-                  resizeMode="cover"
-                />
+                {scan.imageUrl ? (
+                  <Image
+                    source={{ uri: scan.imageUrl }}
+                    style={styles.scanThumbnail}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <View style={[styles.scanThumbnail, styles.thumbPlaceholder]}>
+                    <Ionicons name="leaf-outline" size={22} color={colors.leafGreen} />
+                  </View>
+                )}
 
                 {/* Scan Info */}
                 <View style={styles.scanInfo}>
@@ -99,6 +105,11 @@ export default function AIScanScreen() {
 }
 
 const styles = StyleSheet.create({
+  thumbPlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.leafGreenLight,
+  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',

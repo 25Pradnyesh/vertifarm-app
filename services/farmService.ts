@@ -1,7 +1,7 @@
 import { mockFarms } from '../data/mock/mockFarms';
 import { Farm } from '../types';
 import { config } from '../constants/config';
-import { apiClient } from './apiClient';
+import { apiClient, canUseDemoFallback } from './apiClient';
 
 /**
  * Farm Service
@@ -18,7 +18,7 @@ export const farmService = {
       try {
         return await apiClient.get<Farm[]>('/farms');
       } catch (err) {
-        if (!config.demoMode) {
+        if (!canUseDemoFallback(err)) {
           throw err;
         }
         console.warn('[farmService] API request failed, falling back to demo mode:', err);
@@ -41,7 +41,7 @@ export const farmService = {
         if (err?.message?.includes('404')) {
           return null;
         }
-        if (!config.demoMode) {
+        if (!canUseDemoFallback(err)) {
           throw err;
         }
         console.warn(`[farmService] API request failed for farm ${id}, falling back to demo mode:`, err);

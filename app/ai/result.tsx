@@ -8,6 +8,7 @@ import {
   ScrollView,
   Share,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,6 +27,8 @@ export default function AIScanResultScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ diagnosis?: string; id?: string }>();
   const [scan, setScan] = useState<ScanDiagnosisResponse | AIScan | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
 
   useEffect(() => {
     if (params.diagnosis) {
@@ -39,17 +42,17 @@ export default function AIScanResultScreen() {
     }
 
     if (params.id) {
-      aiService.getScanById(params.id).then((found) => {
-        if (found) setScan(found);
-      });
+      aiService
+        .getScanById(params.id)
+        .then((found) => (found ? setScan(found) : setLoadFailed(true)))
+        .catch(() => setLoadFailed(true));
       return;
     }
 
-    aiService.getRecentScans().then((scans) => {
-      if (scans.length > 0) {
-        setScan(scans[0]);
-      }
-    });
+    aiService
+      .getRecentScans()
+      .then((scans) => (scans.length > 0 ? setScan(scans[0]) : setLoadFailed(true)))
+      .catch(() => setLoadFailed(true));
   }, [params.diagnosis, params.id]);
 
   const diagnosisResponse = scan as ScanDiagnosisResponse | null;
@@ -68,7 +71,7 @@ export default function AIScanResultScreen() {
     isUncertainCrop ||
     scan?.status === 'rejected';
   const isHealthy = scan?.isHealthy ?? true;
-  const confidence = scan?.confidence ?? 94.2;
+  const confidence = scan?.confidence ?? 0;
   const isUncertain = diagnosisResponse?.isUncertain ?? confidence < 60;
   const topPredictions = diagnosisResponse?.topPredictions || [];
 
@@ -126,6 +129,32 @@ export default function AIScanResultScreen() {
     return colors.status.critical.primary;
   };
 
+  // Never show a default diagnosis: wait for a real scan, or say it is unavailable.
+  if (!scan) {
+    return (
+      <ScreenContainer scroll={false} padding={true}>
+        <View style={styles.emptyState}>
+          {loadFailed ? (
+            <>
+              <Ionicons name="leaf-outline" size={40} color={colors.textSecondary} />
+              <Text style={styles.emptyTitle}>Diagnosis unavailable</Text>
+              <Text style={styles.emptyBody}>
+                This scan could not be loaded. Scan the leaf again, or check your connection.
+              </Text>
+              <Button title="Scan a leaf" onPress={() => router.replace('/ai/camera')} />
+              <Button title="Go back" variant="ghost" onPress={() => router.back()} />
+            </>
+          ) : (
+            <>
+              <ActivityIndicator size="large" color={colors.primary} />
+              <Text style={styles.emptyBody}>Loading diagnosis…</Text>
+            </>
+          )}
+        </View>
+      </ScreenContainer>
+    );
+  }
+
   return (
     <ScreenContainer scroll={true} padding={true}>
       {/* Header */}
@@ -134,6 +163,8 @@ export default function AIScanResultScreen() {
           style={styles.backButton}
           onPress={() => router.back()}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
         >
           <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
@@ -142,6 +173,8 @@ export default function AIScanResultScreen() {
           style={styles.headerIcon}
           onPress={handleShare}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          accessibilityRole="button"
+          accessibilityLabel="Share diagnosis"
         >
           <Ionicons name="share-outline" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
@@ -149,15 +182,20 @@ export default function AIScanResultScreen() {
 
       {/* Hero Leaf Photograph */}
       <View style={styles.imageCard}>
-        <Image
-          source={{
-            uri:
-              scan?.imageUrl ||
-              'https://images.unsplash.com/photo-1592417817098-8f3d6910a566?w=800',
-          }}
-          style={styles.leafPhoto}
-          resizeMode="cover"
-        />
+        {scan.imageUrl && !imageFailed ? (
+          <Image
+            source={{ uri: scan.imageUrl }}
+            style={styles.leafPhoto}
+            resizeMode="cover"
+            onError={() => setImageFailed(true)}
+            accessibilityLabel={`Scanned ${scan.plantType || 'leaf'} photo`}
+          />
+        ) : (
+          <View style={[styles.leafPhoto, styles.photoPlaceholder]}>
+            <Ionicons name="image-outline" size={36} color={colors.textInverse} />
+            <Text style={styles.photoPlaceholderText}>Photo unavailable</Text>
+          </View>
+        )}
         <View style={styles.cropBadgeOverlay}>
           <Text style={styles.cropBadgeText}>
             {isNonLeaf
@@ -311,7 +349,7 @@ export default function AIScanResultScreen() {
       ) : (
         <Card variant="default" padding="large" style={styles.diagnosisCard}>
           <View style={styles.diagnosisHeaderRow}>
-            <View>
+            <View style={styles.diagnosisTitleBlock}>
               <Text style={styles.sectionLabel}>Identified Condition</Text>
               <Text style={styles.diseaseTitle}>{scan?.diseaseName || 'Healthy'}</Text>
             </View>
@@ -430,6 +468,38 @@ export default function AIScanResultScreen() {
 }
 
 const styles = StyleSheet.create({
+  diagnosisTitleBlock: {
+    flex: 1,
+    minWidth: 0,
+    marginRight: spacing.sm,
+  },
+  photoPlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  photoPlaceholderText: {
+    fontSize: typography.fontSize.label,
+    color: colors.textInverse,
+  },
+  emptyState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.xxl,
+  },
+  emptyTitle: {
+    fontSize: typography.fontSize.sectionTitle,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.textPrimary,
+  },
+  emptyBody: {
+    fontSize: typography.fontSize.body,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: typography.fontSize.body * typography.lineHeight.relaxed,
+  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',

@@ -17,6 +17,7 @@ export const typography = {
     // Titles
     screenTitle: 26, // Large screen headers (Dashboard, Analytics)
     largeMetric: 32, // Large sensor values (32.6°C)
+    metricValue: 22, // Sensor values in dashboard grid cards
     cardTitle: 16, // Card/Section headers
     sectionTitle: 20, // Section headers (WHAT'S HAPPENING?)
 

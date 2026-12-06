@@ -176,12 +176,18 @@ export default function HistoryScreen() {
           {scans.map((scan) => (
             <TouchableOpacity
               key={scan.id}
-              onPress={() => router.push('/ai/result')}
+              onPress={() => router.push({ pathname: '/ai/result', params: { id: scan.id } })}
               activeOpacity={0.7}
             >
               <Card variant="default" padding="medium" style={styles.timelineCard}>
                 <View style={styles.scanRow}>
-                  <Image source={{ uri: scan.imageUrl }} style={styles.scanThumb} />
+                  {scan.imageUrl ? (
+                    <Image source={{ uri: scan.imageUrl }} style={styles.scanThumb} />
+                  ) : (
+                    <View style={[styles.scanThumb, styles.thumbPlaceholder]}>
+                      <Ionicons name="leaf-outline" size={20} color={colors.leafGreen} />
+                    </View>
+                  )}
                   <View style={styles.scanTextGroup}>
                     <Text style={styles.scanTitle}>{scan.diseaseName}</Text>
                     <Text style={styles.scanSub}>{scan.plantType} • {scan.timestamp}</Text>
@@ -329,6 +335,11 @@ const styles = StyleSheet.create({
   scanRow: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  thumbPlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.leafGreenLight,
   },
   scanThumb: {
     width: 40,

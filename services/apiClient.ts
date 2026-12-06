@@ -3,6 +3,31 @@ import Constants from 'expo-constants';
 import { config } from '../constants/config';
 import { authService } from './authService';
 
+/** Thrown when the backend cannot be reached at all (offline, server down, timeout). */
+export class ApiNetworkError extends Error {
+  constructor() {
+    super('Unable to reach the VertiFarm server. Check your connection and try again.');
+    this.name = 'ApiNetworkError';
+  }
+}
+
+/** fetch() that turns transport failures into ApiNetworkError; HTTP errors pass through. */
+async function send(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch {
+    throw new ApiNetworkError();
+  }
+}
+
+/**
+ * Whether a failed backend call may fall back to mock data: always in demo mode, and in dev
+ * builds only when the server is unreachable (real HTTP errors such as 401 still surface).
+ */
+export function canUseDemoFallback(err: unknown): boolean {
+  return config.demoMode || (__DEV__ && err instanceof ApiNetworkError);
+}
+
 /**
  * Universal Mobile API Client
  * Provides typed HTTP communication with the VertiFarm FastAPI backend.
@@ -90,7 +115,7 @@ export const apiClient = {
     const timer = setTimeout(() => controller.abort(), config.api.timeout);
 
     try {
-      const response = await fetch(url, {
+      const response = await send(url, {
         method: 'GET',
         headers: this.getHeaders(),
         signal: controller.signal,
@@ -124,7 +149,7 @@ export const apiClient = {
     const timer = setTimeout(() => controller.abort(), config.api.timeout);
 
     try {
-      const response = await fetch(url, {
+      const response = await send(url, {
         method: 'POST',
         headers: this.getHeaders(),
         body: body ? JSON.stringify(body) : undefined,
@@ -167,7 +192,7 @@ export const apiClient = {
     }
 
     try {
-      const response = await fetch(url, {
+      const response = await send(url, {
         method: 'POST',
         headers,
         body: formData,

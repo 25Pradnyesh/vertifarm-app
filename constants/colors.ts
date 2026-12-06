@@ -22,7 +22,7 @@ export const colors = {
   // Typography / Content
   textPrimary: '#1A2E22', // Deep charcoal / near-black botanical
   textSecondary: '#5C6B62', // Muted gray-green secondary
-  textMuted: '#8E9E94', // Light placeholder / caption
+  textMuted: '#647469', // Placeholder / caption (4.7:1 on background, WCAG AA)
   textInverse: '#FFFFFF', // White text on dark green surfaces
 
   // Status System (Never rely on color alone)
@@ -74,6 +74,16 @@ export const colors = {
     light: '#D97706', // Sun Amber/Yellow
   },
 
+  // Soft tinted icon backgrounds paired with each metric accent
+  metricsSurface: {
+    temperature: '#FEE2E2',
+    humidity: '#E0F2FE',
+    soilMoisture: '#E0F2FE',
+    ph: '#F3E8FF',
+    tds: '#CCFBF1',
+    light: '#FEF3C7',
+  },
+
   // Borders & Dividers
   border: '#E6EAE5',
   borderLight: '#F0F3EF',
@@ -84,7 +94,7 @@ export const colors = {
   navBackground: '#FFFFFF',
   navBorder: '#E6EAE5',
   navActive: '#1B3B2B',
-  navInactive: '#8E9E94',
+  navInactive: '#647469',
 
   // Shadows
   shadowColor: '#000000',

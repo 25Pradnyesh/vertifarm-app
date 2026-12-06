@@ -28,10 +28,14 @@ export default function AlertDetailsScreen() {
   const handleResolve = async () => {
     if (!id) return;
     setIsResolving(true);
-    await alertService.resolveAlert(id);
+    const resolved = await alertService.resolveAlert(id);
     setIsResolving(false);
-    Alert.alert('Alert Resolved', 'Status has been updated to normal.', [
-      { text: 'OK', onPress: () => router.back() },
+    if (!resolved) {
+      Alert.alert('Unable to resolve alert', 'The alert is still open. Check your connection and try again.');
+      return;
+    }
+    Alert.alert('Alert resolved', 'This alert is marked as resolved.', [
+      { text: 'Done', onPress: () => router.back() },
     ]);
   };
 

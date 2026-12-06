@@ -72,7 +72,10 @@ export default function AlertsScreen() {
               style={[styles.filterChip, isActive && styles.filterChipActive]}
               onPress={() => setFilter(type)}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isActive }}
             >
+              {isActive && <Ionicons name="checkmark" size={14} color={colors.textInverse} />}
               <Text
                 style={[
                   styles.filterChipText,
@@ -182,7 +185,10 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderDark,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   filterChipActive: {
     backgroundColor: colors.primary,

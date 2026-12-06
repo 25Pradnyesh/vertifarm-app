@@ -5,12 +5,12 @@ import {
   StyleSheet,
   TouchableOpacity,
   Image,
-  Dimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { Card } from '../../components/ui/Card';
+import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
@@ -18,19 +18,32 @@ import { spacing } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { sensorService } from '../../services/sensorService';
 import { sensorAlertMonitor } from '../../services/sensorAlertMonitor';
+import { authService } from '../../services/authService';
 import { TelemetrySummary, MetricType, AlertItem } from '../../types';
 
-const { width } = Dimensions.get('window');
-const cardWidth = (width - spacing.screenPadding * 2 - spacing.cardGap) / 2;
+function greetingForNow(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
 
 export default function DashboardScreen() {
   const router = useRouter();
   const [telemetry, setTelemetry] = useState<TelemetrySummary[]>([]);
   const [activeAlerts, setActiveAlerts] = useState<AlertItem[]>([]);
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [healthStatus, setHealthStatus] = useState({
     status: 'healthy' as 'healthy' | 'warning' | 'critical',
-    message: 'All systems are running smoothly.',
+    message: 'Checking your farm…',
   });
+  const userName = authService.getCurrentUser()?.name || 'Grower';
+  const initials = userName
+    .split(' ')
+    .map((part) => part.charAt(0))
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 
   useEffect(() => {
     loadDashboardData();
@@ -42,10 +55,20 @@ export default function DashboardScreen() {
   }, []);
 
   const loadDashboardData = async () => {
-    const data = await sensorService.getTelemetrySummaries();
-    const status = await sensorService.getFarmHealthStatus();
-    setTelemetry(data);
-    setHealthStatus(status);
+    setLoadState('loading');
+    try {
+      const [data, status] = await Promise.all([
+        sensorService.getTelemetrySummaries(),
+        sensorService.getFarmHealthStatus(),
+      ]);
+      setTelemetry(data);
+      setHealthStatus(status);
+      setLoadState('ready');
+    } catch {
+      // Never keep a "healthy" message on screen when readings could not be loaded.
+      setHealthStatus({ status: 'critical', message: 'Live readings are unavailable.' });
+      setLoadState('error');
+    }
   };
 
   const getMetricIcon = (metric: MetricType) => {
@@ -72,22 +95,32 @@ export default function DashboardScreen() {
       {/* Header */}
       <View style={styles.header}>
         <View>
-          <Text style={styles.greeting}>Good Morning,</Text>
+          <Text style={styles.greeting}>{greetingForNow()}, {userName.split(' ')[0]}</Text>
           <TouchableOpacity
             style={styles.farmSelector}
             onPress={() => router.push('/farms')}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Greenhouse 1, switch farm"
           >
             <Text style={styles.farmName}>Greenhouse 1</Text>
             <Ionicons name="chevron-down" size={18} color={colors.textPrimary} />
           </TouchableOpacity>
-          <Text style={styles.systemStatus}>{healthStatus.message}</Text>
+          <Text style={styles.systemStatus}>
+            {loadState === 'ready' && activeAlerts.length > 0
+              ? 'Some readings need your attention.'
+              : healthStatus.message}
+          </Text>
         </View>
 
         <View style={styles.headerActions}>
           <TouchableOpacity
             style={styles.iconButton}
             onPress={() => router.push('/(tabs)/alerts')}
+            accessibilityRole="button"
+            accessibilityLabel={
+              activeAlerts.length > 0 ? `Alerts, ${activeAlerts.length} active` : 'Alerts'
+            }
           >
             <Ionicons name="notifications-outline" size={22} color={colors.textPrimary} />
             {activeAlerts.length > 0 && (
@@ -99,13 +132,10 @@ export default function DashboardScreen() {
           <TouchableOpacity
             style={styles.avatarButton}
             onPress={() => router.push('/settings')}
+            accessibilityRole="button"
+            accessibilityLabel="Open settings"
           >
-            <Image
-              source={{
-                uri: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100',
-              }}
-              style={styles.avatar}
-            />
+            <Text style={styles.avatarInitials}>{initials}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -116,13 +146,15 @@ export default function DashboardScreen() {
           style={styles.activeAlertsBanner}
           onPress={() => router.push('/(tabs)/alerts')}
           activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityHint="Opens the alerts list"
         >
           <View style={styles.alertBannerIcon}>
             <Ionicons name="alert-circle" size={22} color={colors.status.critical.primary} />
           </View>
           <View style={styles.alertBannerTextContainer}>
             <Text style={styles.alertBannerTitle}>
-              {activeAlerts.length} Active Alert{activeAlerts.length > 1 ? 's' : ''} Detected
+              {activeAlerts.length === 1 ? '1 active alert' : `${activeAlerts.length} active alerts`}
             </Text>
             <Text style={styles.alertBannerDesc} numberOfLines={1}>
               {activeAlerts[0].description}
@@ -132,30 +164,49 @@ export default function DashboardScreen() {
         </TouchableOpacity>
       )}
 
-      {/* Hero Banner Card */}
-      <Card variant="hero" padding="none" style={styles.heroCard}>
+      {/* Hero: the one primary action on this screen */}
+      <Card
+        variant="hero"
+        padding="none"
+        style={styles.heroCard}
+        onPress={() => router.push('/ai/camera')}
+        accessibilityLabel="Scan a leaf"
+        accessibilityHint="Opens the camera to check a leaf for disease"
+      >
         <View style={styles.heroContent}>
-          <View style={styles.heroTextContainer}>
-            <Text style={styles.heroTitle}>Healthy</Text>
-            <Text style={styles.heroTitle}>Plants</Text>
-            <Text style={styles.heroTitle}>Brighter</Text>
-            <Text style={styles.heroTitle}>Future</Text>
-          </View>
           <Image
             source={{
               uri: 'https://images.unsplash.com/photo-1530836369250-ef72a3f5cda8?w=400',
             }}
             style={styles.heroImage}
             resizeMode="cover"
+            accessibilityIgnoresInvertColors
           />
-          <TouchableOpacity
-            style={styles.heroArrowButton}
-            onPress={() => router.push('/(tabs)/ai-scan')}
-          >
-            <Ionicons name="arrow-forward" size={18} color={colors.primary} />
-          </TouchableOpacity>
+          <View style={styles.heroTextContainer}>
+            <Text style={styles.heroEyebrow}>AI plant health</Text>
+            <Text style={styles.heroTitle}>Scan a leaf</Text>
+            <Text style={styles.heroBody}>Check coriander and fenugreek for disease</Text>
+          </View>
+          <View style={styles.heroArrowButton}>
+            <Ionicons name="camera-outline" size={20} color={colors.primary} />
+          </View>
         </View>
       </Card>
+
+      {loadState === 'error' && (
+        <Card variant="outline" padding="medium" style={styles.errorCard}>
+          <View style={styles.errorRow}>
+            <Ionicons name="cloud-offline-outline" size={22} color={colors.status.critical.primary} />
+            <View style={styles.summaryTextContainer}>
+              <Text style={styles.summaryTitle}>Unable to load live readings</Text>
+              <Text style={styles.summarySubtitle}>Check your connection and try again.</Text>
+            </View>
+          </View>
+          <Button title="Try again" variant="outline" size="small" onPress={loadDashboardData} />
+        </Card>
+      )}
+
+      <Text style={styles.sectionTitle}>Live readings</Text>
 
       {/* Sensor Grid (2 Columns) */}
       <View style={styles.sensorGrid}>
@@ -165,6 +216,8 @@ export default function DashboardScreen() {
             style={styles.sensorCardWrapper}
             onPress={() => router.push(`/live-data/${item.metric}`)}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`${item.name}, ${item.currentValue} ${item.unit}, ${item.statusLabel}`}
           >
             <Card variant="default" padding="medium" style={styles.sensorCard}>
               <View style={styles.sensorCardTop}>
@@ -185,7 +238,12 @@ export default function DashboardScreen() {
       </View>
 
       {/* Bottom Status Card */}
-      <TouchableOpacity onPress={() => router.push('/(tabs)/alerts')} activeOpacity={0.8}>
+      <TouchableOpacity
+        onPress={() => router.push('/(tabs)/alerts')}
+        activeOpacity={0.8}
+        disabled={loadState !== 'ready'}
+        accessibilityRole="button"
+      >
         <Card variant="default" padding="medium" style={styles.summaryCard}>
           <View style={styles.summaryRow}>
             <View
@@ -206,14 +264,20 @@ export default function DashboardScreen() {
             </View>
             <View style={styles.summaryTextContainer}>
               <Text style={styles.summaryTitle}>
-                {activeAlerts.length > 0
-                  ? `${activeAlerts.length} Parameter${activeAlerts.length > 1 ? 's' : ''} Outside Range`
-                  : 'All Parameters'}
+                {loadState !== 'ready'
+                  ? 'Parameter status unknown'
+                  : activeAlerts.length === 1
+                    ? '1 parameter outside range'
+                    : activeAlerts.length > 1
+                      ? `${activeAlerts.length} parameters outside range`
+                      : 'All parameters in range'}
               </Text>
               <Text style={styles.summarySubtitle}>
-                {activeAlerts.length > 0
-                  ? 'Tap to view live alerts'
-                  : 'Normal condition'}
+                {loadState !== 'ready'
+                  ? 'Waiting for live readings'
+                  : activeAlerts.length > 0
+                    ? 'Tap to view live alerts'
+                    : 'No action needed'}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
@@ -233,7 +297,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   greeting: {
-    fontSize: 14,
+    fontSize: typography.fontSize.body,
     color: colors.textSecondary,
   },
   farmSelector: {
@@ -248,7 +312,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   systemStatus: {
-    fontSize: 12,
+    fontSize: typography.fontSize.caption,
     color: colors.textSecondary,
     marginTop: 2,
   },
@@ -281,8 +345,9 @@ const styles = StyleSheet.create({
   },
   notificationBadgeText: {
     color: colors.textInverse,
-    fontSize: 10,
+    fontSize: typography.fontSize.small,
     fontWeight: typography.fontWeight.bold,
+    fontVariant: ['tabular-nums'],
   },
   notificationDot: {
     position: 'absolute',
@@ -316,12 +381,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   alertBannerTitle: {
-    fontSize: 14,
+    fontSize: typography.fontSize.body,
     fontWeight: typography.fontWeight.bold,
     color: colors.status.critical.text,
   },
   alertBannerDesc: {
-    fontSize: 12,
+    fontSize: typography.fontSize.caption,
     color: colors.textSecondary,
     marginTop: 1,
   },
@@ -329,52 +394,78 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    overflow: 'hidden',
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  avatar: {
-    width: '100%',
-    height: '100%',
+  avatarInitials: {
+    color: colors.textInverse,
+    fontSize: typography.fontSize.label,
+    fontWeight: typography.fontWeight.bold,
   },
   heroCard: {
-    height: 140,
-    marginBottom: spacing.xl,
-    overflow: 'hidden',
+    minHeight: 140,
+    marginBottom: spacing.sectionGap,
   },
   heroContent: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: spacing.lg,
+    minHeight: 140,
+    justifyContent: 'center',
+    padding: spacing.xl,
   },
   heroTextContainer: {
-    justifyContent: 'center',
+    maxWidth: '62%',
+    gap: spacing.xs,
+  },
+  heroEyebrow: {
+    fontSize: typography.fontSize.caption,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.leafGreenLight,
   },
   heroTitle: {
-    fontSize: 18,
+    fontSize: typography.fontSize.sectionTitle,
     fontWeight: typography.fontWeight.bold,
     color: colors.textInverse,
-    lineHeight: 22,
+    lineHeight: typography.fontSize.sectionTitle * typography.lineHeight.tight,
+  },
+  heroBody: {
+    fontSize: typography.fontSize.label,
+    color: colors.textInverse,
+    lineHeight: typography.fontSize.label * typography.lineHeight.normal,
   },
   heroImage: {
     position: 'absolute',
     right: 0,
     top: 0,
     bottom: 0,
-    width: '50%',
+    width: '42%',
     opacity: 0.85,
   },
   heroArrowButton: {
     position: 'absolute',
     right: spacing.lg,
     bottom: spacing.lg,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 10,
+  },
+  errorCard: {
+    marginBottom: spacing.lg,
+    gap: spacing.md,
+    borderColor: colors.status.critical.border,
+  },
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  sectionTitle: {
+    fontSize: typography.fontSize.cardTitle,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.textPrimary,
+    marginBottom: spacing.md,
   },
   sensorGrid: {
     flexDirection: 'row',
@@ -383,10 +474,11 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   sensorCardWrapper: {
-    width: cardWidth,
+    flexGrow: 1,
+    flexBasis: '40%',
   },
   sensorCard: {
-    height: 120,
+    minHeight: 120,
     justifyContent: 'space-between',
   },
   sensorCardTop: {
@@ -398,17 +490,18 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   sensorValue: {
-    fontSize: 22,
+    fontSize: typography.fontSize.metricValue,
+    fontVariant: ['tabular-nums'],
     fontWeight: typography.fontWeight.bold,
     color: colors.textPrimary,
   },
   sensorUnit: {
-    fontSize: 14,
+    fontSize: typography.fontSize.body,
     fontWeight: typography.fontWeight.regular,
     color: colors.textSecondary,
   },
   sensorName: {
-    fontSize: 13,
+    fontSize: typography.fontSize.label,
     color: colors.textSecondary,
     marginTop: 2,
   },
@@ -433,12 +526,12 @@ const styles = StyleSheet.create({
     marginLeft: spacing.md,
   },
   summaryTitle: {
-    fontSize: 15,
+    fontSize: typography.fontSize.bodyLarge,
     fontWeight: typography.fontWeight.semibold,
     color: colors.textPrimary,
   },
   summarySubtitle: {
-    fontSize: 12,
+    fontSize: typography.fontSize.caption,
     color: colors.textSecondary,
   },
 });

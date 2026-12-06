@@ -4,7 +4,7 @@ import { mockScans, mockCameraCapture } from '../data/mock/mockScans';
 import { mockRecommendations } from '../data/mock/mockRecommendations';
 import { AIScan, CameraCapture, RecommendationItem, ScanDiagnosisResponse } from '../types';
 import { config } from '../constants/config';
-import { apiClient } from './apiClient';
+import { apiClient, canUseDemoFallback } from './apiClient';
 import { authService } from './authService';
 
 /**
@@ -151,7 +151,7 @@ export const aiService = {
       try {
         return await apiClient.get<AIScan[]>('/ai/scans');
       } catch (err) {
-        if (!config.demoMode) {
+        if (!canUseDemoFallback(err)) {
           throw err;
         }
         console.warn('[aiService] getRecentScans API failed, falling back to demo mode:', err);
@@ -174,7 +174,7 @@ export const aiService = {
         if (err?.message?.includes('404')) {
           return null;
         }
-        if (!config.demoMode) {
+        if (!canUseDemoFallback(err)) {
           throw err;
         }
         console.warn(`[aiService] getScanById API failed for ${id}, falling back to demo mode:`, err);
@@ -194,7 +194,7 @@ export const aiService = {
       try {
         return await apiClient.get<CameraCapture>('/ai/camera/status');
       } catch (err) {
-        if (!config.demoMode) {
+        if (!canUseDemoFallback(err)) {
           throw err;
         }
         console.warn('[aiService] getCameraStatus API failed, falling back to demo mode:', err);
@@ -215,7 +215,7 @@ export const aiService = {
         await apiClient.post<{ queued: boolean; job_id: string }>('/ai/camera/capture');
         return true;
       } catch (err) {
-        if (!config.demoMode) {
+        if (!canUseDemoFallback(err)) {
           throw err;
         }
         console.warn('[aiService] captureImage API failed, falling back to demo mode:', err);
@@ -237,7 +237,7 @@ export const aiService = {
         const query = tab ? `?tab=${tab}` : '';
         return await apiClient.get<RecommendationItem[]>(`/recommendations${query}`);
       } catch (err) {
-        if (!config.demoMode) {
+        if (!canUseDemoFallback(err)) {
           throw err;
         }
         console.warn('[aiService] getRecommendations API failed, falling back to demo mode:', err);

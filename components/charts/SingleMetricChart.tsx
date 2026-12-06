@@ -66,7 +66,11 @@ export function SingleMetricChart({
 
   // Filter X-axis labels to max 6 labels for clean display
   const step = Math.max(1, Math.floor(timestamps.length / 5));
-  const displayTimestamps = timestamps.filter((_, i) => i % step === 0 || i === timestamps.length - 1);
+  const lastIdx = timestamps.length - 1;
+  // Keep label indices (not strings: times can repeat) and drop one that would crowd the last label.
+  const displayIndices = timestamps
+    .map((_, i) => i)
+    .filter((i) => i === lastIdx || (i % step === 0 && lastIdx - i >= step));
 
   return (
     <View style={[styles.container, { height, width }]}>
@@ -126,8 +130,8 @@ export function SingleMetricChart({
         ))}
 
         {/* X-axis tick timestamps */}
-        {displayTimestamps.map((time, idx) => {
-          const origIdx = timestamps.indexOf(time);
+        {displayIndices.map((origIdx, idx) => {
+          const time = timestamps[origIdx];
           const x = paddingLeft + (origIdx / (timestamps.length - 1 || 1)) * chartWidth;
           return (
             <SvgText
@@ -136,7 +140,7 @@ export function SingleMetricChart({
               y={height - 8}
               fontSize="9"
               fill={colors.textMuted}
-              textAnchor="middle"
+              textAnchor={origIdx === lastIdx ? 'end' : 'middle'}
               fontWeight="500"
             >
               {time}

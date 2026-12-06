@@ -2,7 +2,7 @@ import { mockTelemetry } from '../data/mock/mockTelemetry';
 import { mockSensors } from '../data/mock/mockSensors';
 import { TelemetrySummary, SensorDevice, SensorReading, MetricType } from '../types';
 import { config } from '../constants/config';
-import { apiClient } from './apiClient';
+import { apiClient, canUseDemoFallback } from './apiClient';
 
 function getMockLatestReadings(): SensorReading[] {
   return mockTelemetry.map((t, idx) => ({
@@ -33,7 +33,7 @@ export const sensorService = {
       try {
         return await apiClient.get<TelemetrySummary[]>('/telemetry/summary');
       } catch (err) {
-        if (!config.demoMode) {
+        if (!canUseDemoFallback(err)) {
           throw err;
         }
         console.warn('[sensorService] getTelemetrySummaries API failed, falling back to demo mode:', err);
@@ -56,7 +56,7 @@ export const sensorService = {
         if (err?.message?.includes('404')) {
           return null;
         }
-        if (!config.demoMode) {
+        if (!canUseDemoFallback(err)) {
           throw err;
         }
         console.warn(`[sensorService] getTelemetryByMetric API failed for ${metric}, falling back to demo mode:`, err);
@@ -76,7 +76,7 @@ export const sensorService = {
       try {
         return await apiClient.get<SensorDevice[]>('/sensors');
       } catch (err) {
-        if (!config.demoMode) {
+        if (!canUseDemoFallback(err)) {
           throw err;
         }
         console.warn('[sensorService] getSensorDevices API failed, falling back to demo mode:', err);
@@ -99,7 +99,7 @@ export const sensorService = {
       try {
         return await apiClient.get<{ status: 'healthy' | 'warning' | 'critical'; message: string }>('/telemetry/health');
       } catch (err) {
-        if (!config.demoMode) {
+        if (!canUseDemoFallback(err)) {
           throw err;
         }
         console.warn('[sensorService] getFarmHealthStatus API failed, falling back to demo mode:', err);
@@ -141,7 +141,7 @@ export const sensorService = {
         const query = farmId ? `?farmId=${encodeURIComponent(farmId)}` : '';
         return await apiClient.get<SensorReading[]>(`/telemetry/latest${query}`);
       } catch (err) {
-        if (!config.demoMode) {
+        if (!canUseDemoFallback(err)) {
           throw err;
         }
         console.warn('[sensorService] getLatestReadings API failed, falling back to demo mode:', err);
@@ -169,7 +169,7 @@ export const sensorService = {
         params.append('limit', limit.toString());
         return await apiClient.get<SensorReading[]>(`/telemetry/readings?${params.toString()}`);
       } catch (err) {
-        if (!config.demoMode) {
+        if (!canUseDemoFallback(err)) {
           throw err;
         }
         console.warn('[sensorService] getReadingsHistory API failed, falling back to demo mode:', err);

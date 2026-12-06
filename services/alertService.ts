@@ -1,6 +1,6 @@
 import { mockAlerts } from '../data/mock/mockAlerts';
 import { AlertItem } from '../types';
-import { apiClient } from './apiClient';
+import { apiClient, canUseDemoFallback } from './apiClient';
 
 /**
  * Alert Service
@@ -84,15 +84,20 @@ export const alertService = {
    * Mark alert as resolved
    */
   async resolveAlert(id: string): Promise<boolean> {
-    this.resolveLocalAlert(id);
     if (apiClient.isConfigured()) {
       try {
         await apiClient.post<{ id: string; isResolved: boolean }>(`/alerts/${id}/resolve`);
+        this.resolveLocalAlert(id);
         return true;
       } catch (err) {
-        console.warn(`[alertService] resolveAlert API failed for ${id}, falling back to mock:`, err);
+        // Only an unreachable dev/demo backend may resolve locally; a real failure is reported.
+        if (!canUseDemoFallback(err)) {
+          console.warn(`[alertService] resolveAlert API failed for ${id}:`, err);
+          return false;
+        }
       }
     }
+    this.resolveLocalAlert(id);
     await new Promise((resolve) => setTimeout(resolve, 300));
     console.log(`Alert ${id} marked as resolved`);
     return true;
