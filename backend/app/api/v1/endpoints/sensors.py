@@ -36,3 +36,21 @@ def create_sensor(payload: SensorCreate, user: User = Depends(get_current_user))
     Pairs and registers a new sensor device.
     """
     return sensor_service.create_sensor(user.id, payload)
+
+
+@router.post("/{sensor_id}/heartbeat", response_model=SensorDevice)
+def record_sensor_heartbeat(
+    sensor_id: str,
+    farm_id: str = Query("farm-1", alias="farmId"),
+    zone_id: str = Query("z-1", alias="zoneId"),
+):
+    """
+    Records a device heartbeat and transitions offline sensors back to active.
+    """
+    sensor = sensor_service.record_heartbeat(sensor_id=sensor_id, farm_id=farm_id, zone_id=zone_id)
+    if not sensor:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Farm '{farm_id}' not found for sensor heartbeat.",
+        )
+    return sensor

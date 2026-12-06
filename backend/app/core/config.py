@@ -84,5 +84,6 @@ class Settings:
 
     # Hardening & Reliability Controls
     AI_MAX_UPLOAD_SIZE_BYTES: int = int(os.getenv("AI_MAX_UPLOAD_SIZE_BYTES", str(10 * 1024 * 1024)))  # 10 MB
+    SENSOR_OFFLINE_TIMEOUT_SECONDS: float = float(os.getenv("SENSOR_OFFLINE_TIMEOUT_SECONDS", "60.0"))
 
 settings = Settings()

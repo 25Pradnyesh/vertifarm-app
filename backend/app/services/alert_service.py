@@ -45,6 +45,10 @@ class AlertService:
                 timestamp=a.timestamp,
                 isResolved=a.is_resolved,
                 recommendation=a.recommendation,
+                sensorId=getattr(a, "sensor_id", None),
+                sourceReadingId=getattr(a, "source_reading_id", None),
+                sourceScanId=getattr(a, "source_scan_id", None),
+                triggerCondition=getattr(a, "trigger_condition", None),
             )
             for a in alerts
         ]
@@ -70,6 +74,10 @@ class AlertService:
             timestamp=a.timestamp,
             isResolved=a.is_resolved,
             recommendation=a.recommendation,
+            sensorId=getattr(a, "sensor_id", None),
+            sourceReadingId=getattr(a, "source_reading_id", None),
+            sourceScanId=getattr(a, "source_scan_id", None),
+            triggerCondition=getattr(a, "trigger_condition", None),
         )
 
     def resolve_alert(self, alert_id: str, user_id: str) -> Optional[AlertResolveResponse]:
@@ -124,6 +132,10 @@ class AlertService:
             # NEW VIOLATION: Create alert
             self._active_directions[key] = evaluation.violation_direction or "high"
             time_formatted = time.strftime("%I:%M %p")
+            trigger_cond = (
+                f"{metric} {evaluation.violation_direction or 'violation'} "
+                f"({evaluation.current_value_formatted} vs {evaluation.threshold_value_formatted})"
+            )
             new_alert = Alert(
                 id=f"alert-{metric}-{uuid.uuid4().hex[:8]}",
                 farm_id=farm_id,
@@ -138,6 +150,9 @@ class AlertService:
                 is_resolved=False,
                 recommendation=evaluation.recommendation,
                 timestamp=time_formatted,
+                sensor_id=reading.sensor_id,
+                source_reading_id=reading.id,
+                trigger_condition=trigger_cond,
             )
 
             db.alerts[new_alert.id] = new_alert

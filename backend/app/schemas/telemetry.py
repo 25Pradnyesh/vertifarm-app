@@ -34,6 +34,11 @@ class SensorReadingSchema(SchemaBase):
     status_label: Optional[str] = Field(None, alias="statusLabel")
     timestamp: str
     farm_id: Optional[str] = Field(None, alias="farmId")
+    zone_id: Optional[str] = Field(None, alias="zoneId")
+    sequence_number: Optional[int] = Field(None, alias="sequenceNumber")
+    message_id: Optional[str] = Field(None, alias="messageId")
+    received_at: Optional[str] = Field(None, alias="receivedAt")
+    persisted_at: Optional[str] = Field(None, alias="persistedAt")
 
 class TelemetryIngestPayload(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
@@ -44,6 +49,8 @@ class TelemetryIngestPayload(BaseModel):
     farm_id: Optional[str] = Field(None, alias="farmId")
     zone_id: Optional[str] = Field(None, alias="zoneId")
     timestamp: Optional[str] = None
+    sequence_number: Optional[int] = Field(None, alias="sequenceNumber")
+    message_id: Optional[str] = Field(None, alias="messageId")
 
 class TelemetryBatchIngestPayload(BaseModel):
     model_config = ConfigDict(populate_by_name=True)

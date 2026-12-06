@@ -471,9 +471,11 @@ class InMemoryDatabase:
             )
 
         # 4. Refresh sensor device state
+        now_ts = time.time()
         sensor = self.sensors.get(reading.sensor_id)
         if sensor:
             sensor.last_seen = formatted_time
+            sensor.last_seen_ts = now_ts
             sensor.status = "active"
         else:
             if reading.farm_id in self.farms:
@@ -489,9 +491,44 @@ class InMemoryDatabase:
                     status="active",
                     last_seen=formatted_time,
                     battery_level=100,
+                    last_seen_ts=now_ts,
                 )
 
         return reading
+
+    def record_heartbeat(
+        self,
+        sensor_id: str,
+        farm_id: str = "farm-1",
+        zone_id: str = "z-1",
+        now_ts: Optional[float] = None,
+    ) -> Optional[Sensor]:
+        """Updates sensor heartbeat timestamp and marks device active."""
+        ts = now_ts if now_ts is not None else time.time()
+        formatted_time = time.strftime("%I:%M %p")
+        sensor = self.sensors.get(sensor_id)
+        if sensor:
+            sensor.last_seen = formatted_time
+            sensor.last_seen_ts = ts
+            sensor.status = "active"
+            return sensor
+        if farm_id in self.farms:
+            sensor = Sensor(
+                id=sensor_id,
+                farm_id=farm_id,
+                zone_id=zone_id,
+                zone_name="Zone 1",
+                name=f"Edge Node {sensor_id}",
+                type="Telemetry-IoT",
+                metric="temperature",
+                status="active",
+                last_seen=formatted_time,
+                battery_level=100,
+                last_seen_ts=ts,
+            )
+            self.sensors[sensor_id] = sensor
+            return sensor
+        return None
 
     def get_latest_readings(self, farm_id: str) -> List[SensorReading]:
         """

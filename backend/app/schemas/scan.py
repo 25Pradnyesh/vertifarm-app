@@ -30,6 +30,10 @@ class AIScan(SchemaBase):
     cropName: Optional[str] = Field(default=None, alias="cropName")
     cropConfidence: Optional[float] = Field(default=None, alias="cropConfidence")
     cropStatus: Optional[str] = Field(default="accepted", alias="cropStatus")
+    modelVersion: Optional[str] = Field(default=None, alias="modelVersion")
+    requestId: Optional[str] = Field(default=None, alias="requestId")
+    imageId: Optional[str] = Field(default=None, alias="imageId")
+    inferenceMs: Optional[float] = Field(default=None, alias="inferenceMs")
 
 
 class ScanDiagnosisResponse(AIScan):
@@ -47,6 +51,7 @@ class ScanDiagnosisResponse(AIScan):
     cropName: Optional[str] = Field(default=None, alias="cropName")
     cropConfidence: Optional[float] = Field(default=None, alias="cropConfidence")
     cropStatus: Optional[str] = Field(default="accepted", alias="cropStatus")
+    timingBreakdown: Optional[Dict[str, Any]] = Field(default=None, alias="timingBreakdown")
 
 
 class ScanDiagnoseJsonRequest(SchemaBase):

@@ -46,6 +46,7 @@ class Sensor:
     status: str = "active"
     last_seen: str = "Just now"
     battery_level: Optional[int] = 100
+    last_seen_ts: Optional[float] = None
 
 @dataclass
 class SensorReading:
@@ -59,6 +60,10 @@ class SensorReading:
     status_label: Optional[str] = None
     timestamp: str = field(default_factory=lambda: time.strftime("%Y-%m-%dT%H:%M:%SZ"))
     zone_id: Optional[str] = None
+    sequence_number: Optional[int] = None
+    message_id: Optional[str] = None
+    received_at: Optional[str] = None
+    persisted_at: Optional[str] = None
 
 @dataclass
 class TelemetryPoint:
@@ -93,6 +98,10 @@ class Alert:
     is_resolved: bool = False
     recommendation: str = ""
     timestamp: str = "Just now"
+    sensor_id: Optional[str] = None
+    source_reading_id: Optional[str] = None
+    source_scan_id: Optional[str] = None
+    trigger_condition: Optional[str] = None
 
 @dataclass
 class AIScan:
@@ -113,6 +122,10 @@ class AIScan:
     crop_name: Optional[str] = None
     crop_confidence: Optional[float] = None
     crop_status: str = "accepted"
+    model_version: Optional[str] = None
+    request_id: Optional[str] = None
+    image_id: Optional[str] = None
+    inference_ms: Optional[float] = None
 
 @dataclass
 class CameraCapture:

@@ -82,6 +82,44 @@ class MQTTService:
         self.client = None
         self.is_connected = False
         self.dedup = DeduplicationCache()
+        # Telemetry delivery instrumentation counters
+        self.metrics_lock = None
+        self.received_count: int = 0
+        self.persisted_count: int = 0
+        self.failed_count: int = 0
+        self.duplicate_count: int = 0
+        self.sequences_by_source: Dict[Tuple[str, str], List[int]] = collections.defaultdict(list)
+        self.seen_message_ids: set = set()
+
+    def reset_delivery_metrics(self):
+        self.received_count = 0
+        self.persisted_count = 0
+        self.failed_count = 0
+        self.duplicate_count = 0
+        self.sequences_by_source.clear()
+        self.seen_message_ids.clear()
+
+    def get_delivery_metrics(self) -> Dict[str, Any]:
+        missing_sequences: Dict[str, List[int]] = {}
+        total_missing = 0
+        for (farm_id, sensor_id), seqs in self.sequences_by_source.items():
+            if not seqs:
+                continue
+            unique_seqs = sorted(set(seqs))
+            min_s, max_s = unique_seqs[0], unique_seqs[-1]
+            expected = set(range(min_s, max_s + 1))
+            missing = sorted(expected - set(unique_seqs))
+            if missing:
+                missing_sequences[f"{farm_id}/{sensor_id}"] = missing
+                total_missing += len(missing)
+        return {
+            "received": self.received_count,
+            "stored": self.persisted_count,
+            "failed": self.failed_count,
+            "duplicates": self.duplicate_count,
+            "missing_count": total_missing,
+            "missing_sequences": missing_sequences,
+        }
 
     def normalize_metric(self, raw_metric: str) -> Optional[str]:
         """Maps incoming metric aliases to canonical metric name."""
@@ -122,15 +160,22 @@ class MQTTService:
         farm_id: Optional[str] = None,
         zone_id: Optional[str] = None,
         timestamp: Optional[str] = None,
+        sequence_number: Optional[int] = None,
+        message_id: Optional[str] = None,
     ) -> Optional[SensorReading]:
         """
         Validates and ingests a single reading.
         Returns the recorded SensorReading, or None if rejected.
         """
+        from datetime import datetime, timezone
+        received_at = datetime.now(timezone.utc).isoformat()
+        self.received_count += 1
+
         # 1. Validate metric
         canonical_metric = self.normalize_metric(metric)
         if not canonical_metric or canonical_metric not in VALID_METRICS:
             logger.warning(f"Rejected telemetry: Unknown or unsupported metric '{metric}'")
+            self.failed_count += 1
             return None
 
         # 2. Validate value is numeric and finite
@@ -139,12 +184,14 @@ class MQTTService:
                 numeric_val = float(value)
             except (ValueError, TypeError):
                 logger.warning(f"Rejected telemetry: Non-numeric value '{value}' for {canonical_metric}")
+                self.failed_count += 1
                 return None
         else:
             numeric_val = float(value)
 
         if not math.isfinite(numeric_val):
             logger.warning(f"Rejected telemetry: Non-finite value '{value}' for {canonical_metric}")
+            self.failed_count += 1
             return None
 
         # 3. Validate physical bounds
@@ -153,6 +200,7 @@ class MQTTService:
             logger.warning(
                 f"Rejected telemetry: Value {numeric_val} outside physical bounds [{min_bound}, {max_bound}] for {canonical_metric}"
             )
+            self.failed_count += 1
             return None
 
         # 4. Resolve farm and sensor identification
@@ -161,17 +209,32 @@ class MQTTService:
         resolved_unit = unit or default_unit
         resolved_timestamp = timestamp or time.strftime("%Y-%m-%dT%H:%M:%SZ")
 
-        # 5. Check deduplication
+        # 5. Check deduplication (prefer explicit message_id or sequence_number when supplied)
+        if message_id and message_id in self.seen_message_ids:
+            self.duplicate_count += 1
+            logger.debug(f"Duplicate message_id={message_id} for {resolved_sensor}")
+            return None
+
         dedup_key = (
-            resolved_farm,
-            resolved_sensor,
-            canonical_metric,
-            round(numeric_val, 2),
-            resolved_timestamp,
+            (resolved_farm, resolved_sensor, canonical_metric, sequence_number)
+            if sequence_number is not None
+            else (
+                resolved_farm,
+                resolved_sensor,
+                canonical_metric,
+                round(numeric_val, 2),
+                resolved_timestamp,
+            )
         )
         if self.dedup.is_duplicate(dedup_key):
+            self.duplicate_count += 1
             logger.debug(f"Deduplicated reading for {resolved_sensor} - {canonical_metric}")
             return None
+
+        if message_id:
+            self.seen_message_ids.add(message_id)
+        if sequence_number is not None:
+            self.sequences_by_source[(resolved_farm, resolved_sensor)].append(sequence_number)
 
         # 6. Evaluate agronomic status
         status, status_label = evaluate_reading_status(canonical_metric, numeric_val)
@@ -188,10 +251,20 @@ class MQTTService:
             status_label=status_label,
             timestamp=resolved_timestamp,
             zone_id=zone_id,
+            sequence_number=sequence_number,
+            message_id=message_id,
+            received_at=received_at,
         )
 
         # 8. Persist to database
-        db.record_reading(reading)
+        try:
+            db.record_reading(reading)
+            reading.persisted_at = datetime.now(timezone.utc).isoformat()
+            self.persisted_count += 1
+        except Exception as exc:
+            self.failed_count += 1
+            logger.error(f"Failed to persist reading {reading.id}: {exc}")
+            return None
 
         # 9. Realtime broadcast
         realtime_service.broadcast_reading_sync(reading)
@@ -284,9 +357,18 @@ class MQTTService:
             or topic_info.get("zone_id")
         )
         timestamp = item.get("timestamp") or item.get("time")
+        raw_seq = item.get("sequence_number") if "sequence_number" in item else item.get("seq")
+        sequence_number: Optional[int] = None
+        if raw_seq is not None and not isinstance(raw_seq, bool):
+            try:
+                sequence_number = int(raw_seq)
+            except (ValueError, TypeError):
+                sequence_number = None
+        message_id = item.get("message_id") or item.get("messageId") or item.get("msg_id")
 
         if not metric or value is None:
             logger.warning(f"Telemetry item missing required 'metric' or 'value': {item}")
+            self.failed_count += 1
             return None
 
         return self.ingest_reading(
@@ -297,6 +379,8 @@ class MQTTService:
             farm_id=farm_id,
             zone_id=zone_id,
             timestamp=timestamp,
+            sequence_number=sequence_number,
+            message_id=message_id,
         )
 
     def on_connect(self, client, userdata, flags, reason_code, properties=None):

@@ -117,6 +117,7 @@ class AIService:
         self.uncertainty_threshold: float = settings.AI_UNCERTAINTY_THRESHOLD
         self.gatekeeper_threshold: float = settings.AI_GATEKEEPER_THRESHOLD
         self.crop_threshold: float = settings.AI_CROP_THRESHOLD
+        self.model_version: str = "MobileNetV3-Small-v2.1"
         self.mean: List[float] = [0.485, 0.456, 0.406]
         self.std: List[float] = [0.229, 0.224, 0.225]
         self.padding_color: Tuple[int, int, int] = (124, 116, 104)  # ImageNet mean RGB
@@ -243,6 +244,10 @@ class AIService:
                     self.std = norm.get("std", self.std)
                     if "class_names" in meta:
                         self.class_names = meta["class_names"]
+                    if "model_version" in meta:
+                        self.model_version = str(meta["model_version"])
+                    elif "version" in meta:
+                        self.model_version = str(meta["version"])
             except Exception as e:
                 logger.warning(f"Failed to read model metadata: {e}")
 
@@ -348,6 +353,7 @@ class AIService:
         user_id: str = "usr-default",
         farm_id: str = "farm-1",
         image_url: Optional[str] = None,
+        request_id: Optional[str] = None,
     ) -> ScanDiagnosisResponse:
         """
         Executes three-stage diagnosis pipeline on raw image bytes:
@@ -357,6 +363,13 @@ class AIService:
                  Rejects non-target foliage (lettuce, monstera, cucumber, weeds) and ambiguous leaves.
         Stage 3: 6-Class plant disease classifier (MobileNetV3-Small) identifies pathology on confirmed crops.
         """
+        t_pipeline_start = time.perf_counter()
+        resolved_request_id = request_id or f"req-{uuid.uuid4().hex[:12]}"
+        image_id = f"img-{uuid.uuid4().hex[:12]}"
+        stage1_ms: float = 0.0
+        stage2_ms: float = 0.0
+        stage3_ms: float = 0.0
+
         if not image_bytes:
             raise ValueError("Empty image data provided.")
 
@@ -378,10 +391,12 @@ class AIService:
                     raise RuntimeError("Gatekeeper leaf validation service is unavailable.")
 
             try:
+                t_s1_start = time.perf_counter()
                 gk_tensor = self.preprocess_gatekeeper_image(image)
                 with torch.no_grad():
                     gk_logits = self.gatekeeper_model(gk_tensor)
                     gk_probs = torch.softmax(gk_logits, dim=1)[0].cpu().numpy()
+                stage1_ms = round((time.perf_counter() - t_s1_start) * 1000.0, 2)
             except Exception as exc:
                 logger.error(f"Gatekeeper leaf validation inference error: {exc}")
                 raise RuntimeError(f"Gatekeeper leaf validation failed: {exc}")
@@ -405,6 +420,15 @@ class AIService:
                     "Focus directly on a cluster of coriander or fenugreek foliage.",
                 ]
                 rejection_confidence = round(p_non_leaf, 4)
+                total_pipeline_ms = round((time.perf_counter() - t_pipeline_start) * 1000.0, 2)
+                timing_breakdown = {
+                    "request_id": resolved_request_id,
+                    "stage1_gatekeeper_ms": stage1_ms,
+                    "stage2_crop_id_ms": 0.0,
+                    "stage3_disease_ms": 0.0,
+                    "model_inference_ms": stage1_ms,
+                    "backend_processing_ms": total_pipeline_ms,
+                }
 
                 domain_scan = DomainAIScan(
                     id=scan_id,
@@ -424,6 +448,10 @@ class AIService:
                     crop_name="Unknown",
                     crop_confidence=0.0,
                     crop_status="rejected",
+                    model_version=self.model_version,
+                    request_id=resolved_request_id,
+                    image_id=image_id,
+                    inference_ms=stage1_ms,
                 )
                 db.scans[scan_id] = domain_scan
 
@@ -453,6 +481,11 @@ class AIService:
                     cropName="Unknown",
                     cropConfidence=0.0,
                     cropStatus="rejected",
+                    modelVersion=self.model_version,
+                    requestId=resolved_request_id,
+                    imageId=image_id,
+                    inferenceMs=stage1_ms,
+                    timingBreakdown=timing_breakdown,
                 )
             else:
                 gk_confidence = round(p_leaf, 4)
@@ -469,10 +502,12 @@ class AIService:
                     raise RuntimeError("Crop identification service is unavailable.")
 
             try:
+                t_s2_start = time.perf_counter()
                 crop_tensor = self.preprocess_crop_image(image)
                 with torch.no_grad():
                     crop_logits = self.crop_model(crop_tensor)
                     crop_probs = torch.softmax(crop_logits, dim=1)[0].cpu().numpy()
+                stage2_ms = round((time.perf_counter() - t_s2_start) * 1000.0, 2)
             except Exception as exc:
                 logger.error(f"Crop identification inference error: {exc}")
                 raise RuntimeError(f"Crop identification failed: {exc}")
@@ -496,6 +531,16 @@ class AIService:
                     "Capture a single leaf in uniform diffuse lighting for best accuracy.",
                 ]
                 uns_conf = round(p_uns, 4)
+                model_inference_ms = round(stage1_ms + stage2_ms, 2)
+                total_pipeline_ms = round((time.perf_counter() - t_pipeline_start) * 1000.0, 2)
+                timing_breakdown = {
+                    "request_id": resolved_request_id,
+                    "stage1_gatekeeper_ms": stage1_ms,
+                    "stage2_crop_id_ms": stage2_ms,
+                    "stage3_disease_ms": 0.0,
+                    "model_inference_ms": model_inference_ms,
+                    "backend_processing_ms": total_pipeline_ms,
+                }
 
                 domain_scan = DomainAIScan(
                     id=scan_id,
@@ -515,6 +560,10 @@ class AIService:
                     crop_name="Unknown",
                     crop_confidence=uns_conf,
                     crop_status="rejected",
+                    model_version=self.model_version,
+                    request_id=resolved_request_id,
+                    image_id=image_id,
+                    inference_ms=model_inference_ms,
                 )
                 db.scans[scan_id] = domain_scan
 
@@ -544,6 +593,11 @@ class AIService:
                     cropName="Unknown",
                     cropConfidence=uns_conf,
                     cropStatus="rejected",
+                    modelVersion=self.model_version,
+                    requestId=resolved_request_id,
+                    imageId=image_id,
+                    inferenceMs=model_inference_ms,
+                    timingBreakdown=timing_breakdown,
                 )
 
             # Case 2: Predicted coriander or fenugreek, but confidence below threshold
@@ -561,6 +615,16 @@ class AIService:
                     "Avoid partial occlusions, extreme blur, or multiple overlapping crop species.",
                 ]
                 unc_conf = round(pred_crop_prob, 4)
+                model_inference_ms = round(stage1_ms + stage2_ms, 2)
+                total_pipeline_ms = round((time.perf_counter() - t_pipeline_start) * 1000.0, 2)
+                timing_breakdown = {
+                    "request_id": resolved_request_id,
+                    "stage1_gatekeeper_ms": stage1_ms,
+                    "stage2_crop_id_ms": stage2_ms,
+                    "stage3_disease_ms": 0.0,
+                    "model_inference_ms": model_inference_ms,
+                    "backend_processing_ms": total_pipeline_ms,
+                }
 
                 domain_scan = DomainAIScan(
                     id=scan_id,
@@ -580,6 +644,10 @@ class AIService:
                     crop_name="Unknown",
                     crop_confidence=unc_conf,
                     crop_status="uncertain",
+                    model_version=self.model_version,
+                    request_id=resolved_request_id,
+                    image_id=image_id,
+                    inference_ms=model_inference_ms,
                 )
                 db.scans[scan_id] = domain_scan
 
@@ -609,6 +677,11 @@ class AIService:
                     cropName="Unknown",
                     cropConfidence=unc_conf,
                     cropStatus="uncertain",
+                    modelVersion=self.model_version,
+                    requestId=resolved_request_id,
+                    imageId=image_id,
+                    inferenceMs=model_inference_ms,
+                    timingBreakdown=timing_breakdown,
                 )
 
             # Case 3: Confirmed supported crop
@@ -624,11 +697,13 @@ class AIService:
             if self.model is None:
                 raise RuntimeError("Diagnostic ML model is not available or failed to load.")
 
+        t_s3_start = time.perf_counter()
         input_tensor = self.preprocess_image(image)
 
         with torch.no_grad():
             logits = self.model(input_tensor)
             probabilities = torch.softmax(logits, dim=1)[0].cpu().numpy()
+        stage3_ms = round((time.perf_counter() - t_s3_start) * 1000.0, 2)
 
         # Restrict candidate diseases to the confirmed crop if Stage 2 identified the crop
         valid_indices = list(range(len(self.class_names)))
@@ -681,6 +756,17 @@ class AIService:
             or f"https://images.unsplash.com/photo-1592417817098-8f3d6910a566?w=600&scan={scan_id}"
         )
 
+        total_pipeline_ms = round((time.perf_counter() - t_pipeline_start) * 1000.0, 2)
+        model_inference_ms = round(stage1_ms + stage2_ms + stage3_ms, 2)
+        timing_breakdown = {
+            "request_id": resolved_request_id,
+            "stage1_gatekeeper_ms": stage1_ms,
+            "stage2_crop_id_ms": stage2_ms,
+            "stage3_disease_ms": stage3_ms,
+            "model_inference_ms": model_inference_ms,
+            "backend_processing_ms": total_pipeline_ms,
+        }
+
         # Store in database
         domain_scan = DomainAIScan(
             id=scan_id,
@@ -700,6 +786,10 @@ class AIService:
             crop_name=detected_crop or crop_info["crop"],
             crop_confidence=crop_confidence,
             crop_status=crop_status,
+            model_version=self.model_version,
+            request_id=resolved_request_id,
+            image_id=image_id,
+            inference_ms=model_inference_ms,
         )
         db.scans[scan_id] = domain_scan
 
@@ -726,6 +816,11 @@ class AIService:
             cropName=detected_crop or crop_info["crop"],
             cropConfidence=crop_confidence,
             cropStatus=crop_status,
+            modelVersion=self.model_version,
+            requestId=resolved_request_id,
+            imageId=image_id,
+            inferenceMs=model_inference_ms,
+            timingBreakdown=timing_breakdown,
         )
 
     def get_scans(self, user_id: str) -> List[AIScan]:
@@ -751,6 +846,10 @@ class AIService:
                 cropName=getattr(s, "crop_name", None),
                 cropConfidence=getattr(s, "crop_confidence", None),
                 cropStatus=getattr(s, "crop_status", "accepted"),
+                modelVersion=getattr(s, "model_version", self.model_version),
+                requestId=getattr(s, "request_id", None),
+                imageId=getattr(s, "image_id", None),
+                inferenceMs=getattr(s, "inference_ms", None),
             )
             for s in reversed(scans)
         ]
@@ -778,6 +877,10 @@ class AIService:
             cropName=getattr(s, "crop_name", None),
             cropConfidence=getattr(s, "crop_confidence", None),
             cropStatus=getattr(s, "crop_status", "accepted"),
+            modelVersion=getattr(s, "model_version", self.model_version),
+            requestId=getattr(s, "request_id", None),
+            imageId=getattr(s, "image_id", None),
+            inferenceMs=getattr(s, "inference_ms", None),
         )
 
     def get_camera_status(self, user_id: str) -> CameraCapture:

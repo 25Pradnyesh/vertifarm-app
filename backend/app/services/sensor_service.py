@@ -1,15 +1,60 @@
 from typing import List, Optional
 import uuid
 import time
+from app.core.config import settings
 from app.db.session import db
 from app.models.domain import Sensor as DomainSensor
 from app.schemas.sensor import SensorDevice, SensorCreate
 
 class SensorService:
+    def evaluate_offline_sensors(
+        self,
+        timeout_seconds: Optional[float] = None,
+        now_ts: Optional[float] = None,
+    ) -> List[str]:
+        """
+        Evaluates all sensors with recorded heartbeat timestamps against T_off.
+        Marks stale sensors (t_now - t_last > T_off) as 'offline'.
+        Returns list of sensor IDs transitioned to offline.
+        """
+        t_off = timeout_seconds if timeout_seconds is not None else settings.SENSOR_OFFLINE_TIMEOUT_SECONDS
+        current_ts = now_ts if now_ts is not None else time.time()
+        marked_offline: List[str] = []
+        for sensor in db.sensors.values():
+            if sensor.last_seen_ts is not None and (current_ts - sensor.last_seen_ts) > t_off:
+                if sensor.status != "offline":
+                    sensor.status = "offline"
+                    marked_offline.append(sensor.id)
+        return marked_offline
+
+    def record_heartbeat(
+        self,
+        sensor_id: str,
+        farm_id: str = "farm-1",
+        zone_id: str = "z-1",
+        now_ts: Optional[float] = None,
+    ) -> Optional[SensorDevice]:
+        sensor = db.record_heartbeat(sensor_id=sensor_id, farm_id=farm_id, zone_id=zone_id, now_ts=now_ts)
+        if not sensor:
+            return None
+        return SensorDevice(
+            id=sensor.id,
+            name=sensor.name,
+            type=sensor.type,
+            metric=sensor.metric,
+            zoneId=sensor.zone_id,
+            zoneName=sensor.zone_name,
+            status=sensor.status, # type: ignore
+            lastSeen=sensor.last_seen,
+            batteryLevel=sensor.battery_level,
+        )
+
     def get_sensors_for_user(self, user_id: str, farm_id: Optional[str] = None) -> List[SensorDevice]:
         """
         Retrieves all sensors registered to farms accessible to user.
+        Evaluates offline timeouts prior to returning status.
         """
+        self.evaluate_offline_sensors()
         # User's accessible farm IDs
         user_farm_ids = {f.id for f in db.farms.values() if f.owner_id == user_id or f.owner_id == "usr-default"}
         if farm_id:
@@ -78,6 +123,7 @@ class SensorService:
         """
         Retrieves specific sensor device.
         """
+        self.evaluate_offline_sensors()
         sensor = db.sensors.get(sensor_id)
         if not sensor:
             return None

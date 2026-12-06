@@ -36,3 +36,29 @@ def test_create_sensor(client, auth_headers):
     assert data["name"] == "CO2 Sensor"
     assert data["type"] == "MG811"
     assert data["batteryLevel"] == 95
+
+
+def test_sensor_heartbeat_and_offline_timeout(client, auth_headers):
+    from app.core.config import settings
+    from app.db.session import db
+    from app.services.sensor_service import sensor_service
+
+    sensor_id = "s-test-heartbeat"
+    orig_timeout = settings.SENSOR_OFFLINE_TIMEOUT_SECONDS
+    try:
+        resp = client.post(f"/api/v1/sensors/{sensor_id}/heartbeat?farmId=farm-1&zoneId=z-1")
+        assert resp.status_code == 200
+        assert resp.json()["status"] == "active"
+
+        # Simulate elapsed time past timeout
+        db.sensors[sensor_id].last_seen_ts -= (orig_timeout + 5.0)
+        check = client.get(f"/api/v1/sensors/{sensor_id}", headers=auth_headers)
+        assert check.status_code == 200
+        assert check.json()["status"] == "offline"
+
+        # Reconnect via heartbeat
+        rec = client.post(f"/api/v1/sensors/{sensor_id}/heartbeat?farmId=farm-1&zoneId=z-1")
+        assert rec.status_code == 200
+        assert rec.json()["status"] == "active"
+    finally:
+        db.sensors.pop(sensor_id, None)

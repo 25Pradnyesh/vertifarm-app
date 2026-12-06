@@ -18,6 +18,10 @@ class AlertItem(SchemaBase):
     timestamp: str
     isResolved: bool = False
     recommendation: str
+    sensorId: Optional[str] = None
+    sourceReadingId: Optional[str] = None
+    sourceScanId: Optional[str] = None
+    triggerCondition: Optional[str] = None
 
 class AlertResolveResponse(SchemaBase):
     id: str

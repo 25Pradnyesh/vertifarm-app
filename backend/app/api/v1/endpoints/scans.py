@@ -82,6 +82,7 @@ def get_scan(scan_id: str, user: User = Depends(get_current_user)):
 async def diagnose_scan_file(
     file: UploadFile = File(..., description="Multipart plant leaf image file (JPEG, PNG, WEBP)"),
     farm_id: Optional[str] = Form("farm-1"),
+    request_id: Optional[str] = Form(None),
     user: User = Depends(get_current_user),
 ):
     """
@@ -89,8 +90,12 @@ async def diagnose_scan_file(
     Returns predicted crop, disease classification, confidence, top 3 predictions,
     and uncertainty flag when below calibrated confidence threshold.
     """
+    import time
+    t_req_start = time.perf_counter()
     try:
+        t_read_start = time.perf_counter()
         contents = await file.read()
+        upload_read_ms = round((time.perf_counter() - t_read_start) * 1000.0, 2)
         validate_image_payload(contents)
 
         diagnosis = ai_service.diagnose_image(
@@ -98,7 +103,11 @@ async def diagnose_scan_file(
             filename=file.filename,
             user_id=user.id,
             farm_id=farm_id or "farm-1",
+            request_id=request_id,
         )
+        if diagnosis.timingBreakdown is not None:
+            diagnosis.timingBreakdown["upload_read_ms"] = upload_read_ms
+            diagnosis.timingBreakdown["endpoint_total_ms"] = round((time.perf_counter() - t_req_start) * 1000.0, 2)
         return diagnosis
 
     except HTTPException:
