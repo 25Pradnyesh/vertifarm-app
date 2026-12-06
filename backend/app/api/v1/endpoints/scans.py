@@ -5,6 +5,7 @@ from typing import List, Optional
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import get_current_user
 from app.core.config import settings
@@ -94,11 +95,12 @@ async def diagnose_scan_file(
     t_req_start = time.perf_counter()
     try:
         t_read_start = time.perf_counter()
-        contents = await file.read()
+        contents = await file.read(settings.AI_MAX_UPLOAD_SIZE_BYTES + 1)
         upload_read_ms = round((time.perf_counter() - t_read_start) * 1000.0, 2)
         validate_image_payload(contents)
 
-        diagnosis = ai_service.diagnose_image(
+        diagnosis = await run_in_threadpool(
+            ai_service.diagnose_image,
             image_bytes=contents,
             filename=file.filename,
             user_id=user.id,

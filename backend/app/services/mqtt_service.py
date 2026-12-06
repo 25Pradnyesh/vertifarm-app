@@ -4,6 +4,8 @@ import logging
 import math
 import time
 import uuid
+from itertools import pairwise
+from threading import Lock
 from typing import Optional, List, Dict, Any, Tuple
 from app.core.config import settings
 from app.db.session import db
@@ -11,6 +13,9 @@ from app.models.domain import SensorReading
 from app.services.realtime_service import realtime_service
 
 logger = logging.getLogger("vertifarm.mqtt")
+
+TELEMETRY_RETENTION_LIMIT = 2000
+MISSING_SEQUENCES_LIMIT = 100
 
 METRIC_ALIASES: Dict[str, str] = {
     "temperature": "temperature",
@@ -53,24 +58,20 @@ def evaluate_reading_status(metric: str, value: float) -> Tuple[str, str]:
 
 class DeduplicationCache:
     """Bounded sliding window cache to prevent duplicate processing of QoS 1 MQTT retransmissions."""
-    def __init__(self, maxsize: int = 2000):
+    def __init__(self, maxsize: int = TELEMETRY_RETENTION_LIMIT):
         self._maxsize = maxsize
-        self._seen: set = set()
-        self._queue: collections.deque = collections.deque()
+        self._seen: collections.OrderedDict[Tuple, None] = collections.OrderedDict()
 
     def is_duplicate(self, key: Tuple) -> bool:
-        if key in self._seen:
-            return True
-        self._seen.add(key)
-        self._queue.append(key)
-        if len(self._queue) > self._maxsize:
-            oldest = self._queue.popleft()
-            self._seen.discard(oldest)
-        return False
+        return key in self._seen
+
+    def record(self, key: Tuple) -> None:
+        self._seen[key] = None
+        if len(self._seen) > self._maxsize:
+            self._seen.popitem(last=False)
 
     def clear(self):
         self._seen.clear()
-        self._queue.clear()
 
 class MQTTService:
     """
@@ -81,42 +82,51 @@ class MQTTService:
     def __init__(self):
         self.client = None
         self.is_connected = False
-        self.dedup = DeduplicationCache()
+        self.dedup = DeduplicationCache(TELEMETRY_RETENTION_LIMIT)
         # Telemetry delivery instrumentation counters
-        self.metrics_lock = None
+        self.metrics_lock = Lock()
         self.received_count: int = 0
         self.persisted_count: int = 0
         self.failed_count: int = 0
         self.duplicate_count: int = 0
-        self.sequences_by_source: Dict[Tuple[str, str], List[int]] = collections.defaultdict(list)
-        self.seen_message_ids: set = set()
+        self.recent_sequences: collections.OrderedDict[Tuple[str, str, int], None] = collections.OrderedDict()
+        self.seen_message_ids = DeduplicationCache(TELEMETRY_RETENTION_LIMIT)
 
     def reset_delivery_metrics(self):
-        self.received_count = 0
-        self.persisted_count = 0
-        self.failed_count = 0
-        self.duplicate_count = 0
-        self.sequences_by_source.clear()
-        self.seen_message_ids.clear()
+        with self.metrics_lock:
+            self.received_count = 0
+            self.persisted_count = 0
+            self.failed_count = 0
+            self.duplicate_count = 0
+            self.recent_sequences.clear()
+            self.seen_message_ids.clear()
 
     def get_delivery_metrics(self) -> Dict[str, Any]:
+        with self.metrics_lock:
+            sequences = tuple(self.recent_sequences)
+            metrics = {
+                "received": self.received_count,
+                "stored": self.persisted_count,
+                "failed": self.failed_count,
+                "duplicates": self.duplicate_count,
+            }
+
+        sequences_by_source: Dict[Tuple[str, str], List[int]] = collections.defaultdict(list)
+        for farm_id, sensor_id, sequence in sequences:
+            sequences_by_source[(farm_id, sensor_id)].append(sequence)
+
         missing_sequences: Dict[str, List[int]] = {}
         total_missing = 0
-        for (farm_id, sensor_id), seqs in self.sequences_by_source.items():
-            if not seqs:
-                continue
-            unique_seqs = sorted(set(seqs))
-            min_s, max_s = unique_seqs[0], unique_seqs[-1]
-            expected = set(range(min_s, max_s + 1))
-            missing = sorted(expected - set(unique_seqs))
+        for (farm_id, sensor_id), seqs in sequences_by_source.items():
+            missing: List[int] = []
+            for previous, current in pairwise(sorted(seqs)):
+                total_missing += current - previous - 1
+                remaining = MISSING_SEQUENCES_LIMIT - len(missing)
+                missing.extend(range(previous + 1, min(current, previous + 1 + remaining)))
             if missing:
                 missing_sequences[f"{farm_id}/{sensor_id}"] = missing
-                total_missing += len(missing)
         return {
-            "received": self.received_count,
-            "stored": self.persisted_count,
-            "failed": self.failed_count,
-            "duplicates": self.duplicate_count,
+            **metrics,
             "missing_count": total_missing,
             "missing_sequences": missing_sequences,
         }
@@ -209,32 +219,15 @@ class MQTTService:
         resolved_unit = unit or default_unit
         resolved_timestamp = timestamp or time.strftime("%Y-%m-%dT%H:%M:%SZ")
 
-        # 5. Check deduplication (prefer explicit message_id or sequence_number when supplied)
-        if message_id and message_id in self.seen_message_ids:
-            self.duplicate_count += 1
-            logger.debug(f"Duplicate message_id={message_id} for {resolved_sensor}")
-            return None
-
+        # 5. Build deduplication keys for this metric and source
+        source = (resolved_farm, resolved_sensor)
+        metric_source = (*source, canonical_metric)
+        message_key = (*metric_source, message_id) if message_id else None
         dedup_key = (
-            (resolved_farm, resolved_sensor, canonical_metric, sequence_number)
+            (*metric_source, sequence_number)
             if sequence_number is not None
-            else (
-                resolved_farm,
-                resolved_sensor,
-                canonical_metric,
-                round(numeric_val, 2),
-                resolved_timestamp,
-            )
+            else (*metric_source, round(numeric_val, 2), resolved_timestamp)
         )
-        if self.dedup.is_duplicate(dedup_key):
-            self.duplicate_count += 1
-            logger.debug(f"Deduplicated reading for {resolved_sensor} - {canonical_metric}")
-            return None
-
-        if message_id:
-            self.seen_message_ids.add(message_id)
-        if sequence_number is not None:
-            self.sequences_by_source[(resolved_farm, resolved_sensor)].append(sequence_number)
 
         # 6. Evaluate agronomic status
         status, status_label = evaluate_reading_status(canonical_metric, numeric_val)
@@ -256,15 +249,34 @@ class MQTTService:
             received_at=received_at,
         )
 
-        # 8. Persist to database
-        try:
-            db.record_reading(reading)
+        # 8. Keep the duplicate check and successful write atomic across callers.
+        with self.metrics_lock:
+            if self.dedup.is_duplicate(dedup_key) or (
+                message_key is not None and self.seen_message_ids.is_duplicate(message_key)
+            ):
+                self.duplicate_count += 1
+                logger.debug(f"Deduplicated reading for {resolved_sensor} - {canonical_metric}")
+                return None
+
+            try:
+                db.record_reading(reading)
+            except Exception as exc:
+                self.failed_count += 1
+                logger.error(f"Failed to persist reading {reading.id}: {exc}")
+                return None
+
+            self.dedup.record(dedup_key)
+            if message_key is not None:
+                self.seen_message_ids.record(message_key)
+            if sequence_number is not None:
+                sequence_key = (*source, sequence_number)
+                self.recent_sequences[sequence_key] = None
+                self.recent_sequences.move_to_end(sequence_key)
+                if len(self.recent_sequences) > TELEMETRY_RETENTION_LIMIT:
+                    self.recent_sequences.popitem(last=False)
+
             reading.persisted_at = datetime.now(timezone.utc).isoformat()
             self.persisted_count += 1
-        except Exception as exc:
-            self.failed_count += 1
-            logger.error(f"Failed to persist reading {reading.id}: {exc}")
-            return None
 
         # 9. Realtime broadcast
         realtime_service.broadcast_reading_sync(reading)

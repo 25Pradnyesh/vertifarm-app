@@ -1,7 +1,15 @@
+import asyncio
 import base64
 import io
 from pathlib import Path
+from threading import get_ident
+from types import SimpleNamespace
+from unittest.mock import Mock
+
 from PIL import Image
+from starlette.datastructures import UploadFile
+
+from app.api.v1.endpoints import scans
 
 
 def _get_sample_leaf_bytes() -> bytes:
@@ -82,6 +90,60 @@ def test_diagnose_scan_file(client, auth_headers):
     assert "isUncertain" in data
     assert isinstance(data["recommendations"], list)
     assert len(data["recommendations"]) >= 1
+
+
+def test_multipart_diagnosis_bounds_upload_read(client, auth_headers, monkeypatch):
+    limit = 12
+    monkeypatch.setattr(scans.settings, "AI_MAX_UPLOAD_SIZE_BYTES", limit)
+    diagnose = Mock()
+    monkeypatch.setattr(scans.ai_service, "diagnose_image", diagnose)
+    read_sizes = []
+    original_read = UploadFile.read
+
+    async def track_read(file, size=-1):
+        read_sizes.append(size)
+        return await original_read(file, size)
+
+    monkeypatch.setattr(UploadFile, "read", track_read)
+    response = client.post(
+        "/api/v1/ai/scans/diagnose",
+        headers=auth_headers,
+        files={"file": ("large.png", b"\x89PNG\r\n\x1a\n" + bytes(4096), "image/png")},
+    )
+
+    assert response.status_code == 413
+    assert read_sizes == [limit + 1]
+    diagnose.assert_not_called()
+
+
+def test_multipart_diagnosis_runs_inference_off_event_loop(test_user, monkeypatch):
+    payload = b"\x89PNG\r\n\x1a\n" + bytes(4)
+    monkeypatch.setattr(scans.settings, "AI_MAX_UPLOAD_SIZE_BYTES", len(payload))
+    worker_threads = []
+    diagnosis = SimpleNamespace(timingBreakdown={})
+
+    def diagnose(**kwargs):
+        worker_threads.append(get_ident())
+        return diagnosis
+
+    inference = Mock(side_effect=diagnose)
+    monkeypatch.setattr(scans.ai_service, "diagnose_image", inference)
+
+    async def call_route():
+        loop_thread = get_ident()
+        file = UploadFile(io.BytesIO(payload), filename="leaf.png")
+        result = await scans.diagnose_scan_file(file, "farm-1", "request-1", test_user)
+        return loop_thread, result
+
+    loop_thread, result = asyncio.run(call_route())
+
+    assert result is diagnosis
+    assert len(worker_threads) == 1
+    assert worker_threads[0] != loop_thread
+    inference.assert_called_once_with(
+        image_bytes=payload, filename="leaf.png", user_id=test_user.id,
+        farm_id="farm-1", request_id="request-1",
+    )
 
 
 def test_diagnose_scan_json_filepath(client, auth_headers):

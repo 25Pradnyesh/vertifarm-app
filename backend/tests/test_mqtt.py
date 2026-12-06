@@ -1,9 +1,98 @@
 import json
+from unittest.mock import Mock
+
 import pytest
 from app.db.session import db
 from app.models.domain import SensorReading
-from app.services.mqtt_service import mqtt_service, evaluate_reading_status
+from app.services import mqtt_service as mqtt_module
+from app.services.alert_service import alert_service
+from app.services.mqtt_service import MQTTService, mqtt_service, evaluate_reading_status
 from app.services.realtime_service import realtime_service
+
+
+@pytest.fixture
+def record_reading(monkeypatch):
+    record = Mock()
+    monkeypatch.setattr(db, "record_reading", record)
+    monkeypatch.setattr(realtime_service, "broadcast_reading_sync", Mock())
+    monkeypatch.setattr(alert_service, "process_reading_telemetry", Mock())
+    return record
+
+
+def test_mqtt_retries_failed_persistence(record_reading):
+    service = MQTTService()
+    record_reading.side_effect = [None, RuntimeError("write failed"), None]
+    fields = {"sensor_id": "s-1", "metric": "temperature", "value": 25.0}
+
+    assert service.ingest_reading(**fields, sequence_number=1) is not None
+    assert service.ingest_reading(**fields, sequence_number=3, message_id="sample-3") is None
+    assert service.get_delivery_metrics()["missing_count"] == 0
+
+    assert service.ingest_reading(**fields, sequence_number=3, message_id="sample-3") is not None
+    assert service.ingest_reading(**fields, sequence_number=3) is None
+    assert service.ingest_reading(**fields, sequence_number=4, message_id="sample-3") is None
+    assert record_reading.call_count == 3
+    assert service.get_delivery_metrics() == {
+        "received": 5, "stored": 2, "failed": 1, "duplicates": 2,
+        "missing_count": 1, "missing_sequences": {"farm-1/s-1": [2]},
+    }
+
+
+def test_mqtt_scopes_message_ids_by_farm_sensor_and_metric(record_reading):
+    service = MQTTService()
+    samples = [
+        ("farm-1", "s-1", "temperature"),
+        ("farm-2", "s-1", "temperature"),
+        ("farm-1", "s-2", "temperature"),
+        ("farm-1", "s-1", "humidity"),
+    ]
+    for farm_id, sensor_id, metric in samples:
+        reading = service.ingest_reading(
+            sensor_id, metric, 25.0, farm_id=farm_id, message_id="shared", sequence_number=1,
+        )
+        assert reading is not None
+
+    # A different sequence must still match the retained message ID for this metric.
+    assert service.ingest_reading(
+        "s-1", "temp", 25.0, farm_id="farm-1", message_id="shared", sequence_number=2,
+    ) is None
+    assert record_reading.call_count == len(samples)
+
+
+def test_mqtt_bounds_retention_and_lists_sparse_sequence_gaps(record_reading, monkeypatch):
+    monkeypatch.setattr(mqtt_module, "TELEMETRY_RETENTION_LIMIT", 3)
+    monkeypatch.setattr(mqtt_module, "MISSING_SEQUENCES_LIMIT", 2)
+    service = MQTTService()
+    large_sequence = 10**12
+
+    def bounded_range(*args):
+        values = range(*args)
+        assert len(values) <= 2
+        return values
+
+    monkeypatch.setattr(mqtt_module, "range", bounded_range, raising=False)
+
+    def ingest(sensor_id, sequence, message_id):
+        return service.ingest_reading(
+            sensor_id, "temperature", 25.0, sequence_number=sequence, message_id=message_id,
+        )
+
+    # Evict two sequence entries, including one source's entire history.
+    assert ingest("old-sensor", 1, "old-source") is not None
+    assert ingest("s-1", 1, "first") is not None
+    assert ingest("s-1", large_sequence, "latest") is not None
+    assert ingest("s-1", 10, "middle") is not None
+    assert ingest("s-1", 13, "recent") is not None
+    assert len(service.recent_sequences) == 3
+    metrics = service.get_delivery_metrics()
+    assert metrics["missing_count"] == large_sequence - 12
+    assert metrics["missing_sequences"] == {"farm-1/s-1": [11, 12]}
+
+    assert ingest("s-1", large_sequence, "different-id") is None
+    assert ingest("s-1", 15, "latest") is None
+    assert ingest("s-1", 1, "first") is not None
+    assert record_reading.call_count == 6
+
 
 def test_mqtt_topic_parsing():
     parsed = mqtt_service.parse_topic("vertifarm/farm-1/s-1/telemetry")
