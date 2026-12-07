@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, Switch, Alert, ScrollView, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image, Switch, Alert, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../components/ui/ScreenContainer';
+import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { Card } from '../components/ui/Card';
+import { Button } from '../components/ui/Button';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing } from '../constants/spacing';
@@ -42,18 +44,7 @@ export default function SettingsScreen() {
 
   return (
     <ScreenContainer scroll={true} padding={true}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Settings</Text>
-        <View style={{ width: 24 }} />
-      </View>
+      <ScreenHeader title="Settings" onBack={() => router.back()} />
 
       {/* User Profile Card */}
       <Card variant="default" padding="medium" style={styles.profileCard}>
@@ -67,85 +58,111 @@ export default function SettingsScreen() {
             style={styles.avatar}
           />
           <View style={styles.profileInfo}>
-            <Text style={styles.profileName}>
+            <Text style={styles.profileName} numberOfLines={1}>
               {currentUser?.name || 'Greenhouse 1'}
             </Text>
-            <Text style={styles.profileRole}>
+            <Text style={styles.profileRole} numberOfLines={1}>
               {currentUser?.role || 'Owner'}
             </Text>
           </View>
 
-          <TouchableOpacity
-            style={styles.editButton}
+          <Button
+            title="Edit Profile"
             onPress={() => Alert.alert('Edit Profile', 'Profile editing will sync across cloud accounts.')}
-          >
-            <Text style={styles.editButtonText}>Edit Profile</Text>
-          </TouchableOpacity>
+            variant="secondary"
+            size="small"
+          />
         </View>
       </Card>
 
-      {/* Settings Navigation Menu */}
-      <View style={styles.menuContainer}>
+      {/* Facility & Devices Group */}
+      <Text style={styles.eyebrow}>Facility & Devices</Text>
+      <Card variant="default" padding="none" style={styles.groupCard}>
         {/* Farm / Greenhouse Settings */}
         <TouchableOpacity
           style={styles.menuItem}
           onPress={() => router.push('/farms')}
           activeOpacity={0.7}
+          accessibilityRole="button"
         >
           <View style={styles.menuItemLeft}>
-            <Ionicons name="business-outline" size={20} color={colors.textSecondary} />
+            <View style={styles.iconDisc}>
+              <Ionicons name="business-outline" size={spacing.iconSizeSmall} color={colors.primary} />
+            </View>
             <Text style={styles.menuItemTitle}>Farm / Greenhouse Settings</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </TouchableOpacity>
+
+        <View style={styles.divider} />
 
         {/* Sensor & Device Settings */}
         <TouchableOpacity
           style={styles.menuItem}
           onPress={() => router.push('/sensors')}
           activeOpacity={0.7}
+          accessibilityRole="button"
         >
           <View style={styles.menuItemLeft}>
-            <Ionicons name="hardware-chip-outline" size={20} color={colors.textSecondary} />
+            <View style={styles.iconDisc}>
+              <Ionicons name="hardware-chip-outline" size={spacing.iconSizeSmall} color={colors.primary} />
+            </View>
             <Text style={styles.menuItemTitle}>Sensor & Device Settings</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </TouchableOpacity>
+      </Card>
 
+      {/* Preferences Group */}
+      <Text style={styles.eyebrow}>Preferences</Text>
+      <Card variant="default" padding="none" style={styles.groupCard}>
         {/* Alert Preferences */}
         <TouchableOpacity
           style={styles.menuItem}
           onPress={() => router.push('/(tabs)/alerts')}
           activeOpacity={0.7}
+          accessibilityRole="button"
         >
           <View style={styles.menuItemLeft}>
-            <Ionicons name="notifications-outline" size={20} color={colors.textSecondary} />
+            <View style={styles.iconDisc}>
+              <Ionicons name="notifications-outline" size={spacing.iconSizeSmall} color={colors.primary} />
+            </View>
             <Text style={styles.menuItemTitle}>Alert Preferences</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </TouchableOpacity>
+
+        <View style={styles.divider} />
 
         {/* Notification Settings */}
         <TouchableOpacity
           style={styles.menuItem}
           onPress={() => Alert.alert('Notification Settings', 'Push and threshold SMS preferences.')}
           activeOpacity={0.7}
+          accessibilityRole="button"
         >
           <View style={styles.menuItemLeft}>
-            <Ionicons name="volume-medium-outline" size={20} color={colors.textSecondary} />
+            <View style={styles.iconDisc}>
+              <Ionicons name="volume-medium-outline" size={spacing.iconSizeSmall} color={colors.primary} />
+            </View>
             <Text style={styles.menuItemTitle}>Notification Settings</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </TouchableOpacity>
+
+        <View style={styles.divider} />
 
         {/* Units */}
         <TouchableOpacity
           style={styles.menuItem}
           onPress={() => Alert.alert('Unit Preferences', 'Metric units: Celsius (°C), Percentage (%), Parts Per Million (ppm), Lux.')}
           activeOpacity={0.7}
+          accessibilityRole="button"
         >
           <View style={styles.menuItemLeft}>
-            <Ionicons name="options-outline" size={20} color={colors.textSecondary} />
+            <View style={styles.iconDisc}>
+              <Ionicons name="options-outline" size={spacing.iconSizeSmall} color={colors.primary} />
+            </View>
             <Text style={styles.menuItemTitle}>Units</Text>
           </View>
           <View style={styles.unitsValueGroup}>
@@ -154,156 +171,173 @@ export default function SettingsScreen() {
           </View>
         </TouchableOpacity>
 
+        <View style={styles.divider} />
+
         {/* Dark Mode Toggle */}
         <View style={styles.menuItem}>
           <View style={styles.menuItemLeft}>
-            <Ionicons name="moon-outline" size={20} color={colors.textSecondary} />
+            <View style={styles.iconDisc}>
+              <Ionicons name="moon-outline" size={spacing.iconSizeSmall} color={colors.primary} />
+            </View>
             <Text style={styles.menuItemTitle}>Dark Mode</Text>
           </View>
           <Switch
             value={isDarkMode}
             onValueChange={setIsDarkMode}
-            trackColor={{ false: colors.border, true: colors.primary }}
-            thumbColor={colors.surface}
+            trackColor={{ false: colors.border, true: colors.lime }}
+            thumbColor={isDarkMode ? colors.primary : colors.surface}
+            ios_backgroundColor={colors.border}
           />
         </View>
+      </Card>
 
+      {/* Support Group */}
+      <Text style={styles.eyebrow}>Support</Text>
+      <Card variant="default" padding="none" style={styles.groupCard}>
         {/* Help & Support */}
         <TouchableOpacity
           style={styles.menuItem}
           onPress={() => Alert.alert('Help & Support', 'Documentation: https://vertifarm.io/docs\nSupport email: help@vertifarm.io')}
           activeOpacity={0.7}
+          accessibilityRole="button"
         >
           <View style={styles.menuItemLeft}>
-            <Ionicons name="help-circle-outline" size={20} color={colors.textSecondary} />
+            <View style={styles.iconDisc}>
+              <Ionicons name="help-circle-outline" size={spacing.iconSizeSmall} color={colors.primary} />
+            </View>
             <Text style={styles.menuItemTitle}>Help & Support</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </TouchableOpacity>
+
+        <View style={styles.divider} />
 
         {/* About App */}
         <TouchableOpacity
           style={styles.menuItem}
           onPress={() => Alert.alert('VertiFarm Mobile', 'Version 1.0.0\nIoT + AI Vertical Farming Platform\nBuilt for STM32 & Cloud Edge.')}
           activeOpacity={0.7}
+          accessibilityRole="button"
         >
           <View style={styles.menuItemLeft}>
-            <Ionicons name="information-circle-outline" size={20} color={colors.textSecondary} />
+            <View style={styles.iconDisc}>
+              <Ionicons name="information-circle-outline" size={spacing.iconSizeSmall} color={colors.primary} />
+            </View>
             <Text style={styles.menuItemTitle}>About App</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </TouchableOpacity>
-      </View>
+      </Card>
 
       {/* Logout Button */}
-      <TouchableOpacity style={styles.logoutButton} onPress={handleLogout} activeOpacity={0.7}>
-        <Text style={styles.logoutText}>Logout</Text>
-      </TouchableOpacity>
+      <Card
+        variant="default"
+        padding="medium"
+        onPress={handleLogout}
+        accessibilityLabel="Logout"
+        style={styles.logoutCard}
+      >
+        <View style={styles.logoutRow}>
+          <Ionicons name="log-out-outline" size={spacing.iconSizeSmall} color={colors.status.critical.primary} />
+          <Text style={styles.logoutText}>Logout</Text>
+        </View>
+      </Card>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  backButton: {
-    padding: spacing.xs,
-  },
-  title: {
-    fontSize: typography.fontSize.screenTitle,
-    fontWeight: typography.fontWeight.bold,
-    color: colors.textPrimary,
-  },
   profileCard: {
-    borderRadius: radii.card,
-    marginBottom: spacing.xl,
+    marginTop: spacing.xs,
+    marginBottom: spacing.sectionGap,
   },
   profileRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: spacing.massive,
+    height: spacing.massive,
+    borderRadius: radii.pill,
     marginRight: spacing.md,
-    backgroundColor: colors.backgroundSecondary,
+    backgroundColor: colors.surfaceSubtle,
   },
   profileInfo: {
     flex: 1,
+    marginRight: spacing.sm,
   },
   profileName: {
-    fontSize: 16,
-    fontWeight: typography.fontWeight.bold,
-    color: colors.textPrimary,
-    marginBottom: 2,
-  },
-  profileRole: {
-    fontSize: 13,
-    color: colors.textSecondary,
-  },
-  editButton: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    borderRadius: radii.pill,
-  },
-  editButtonText: {
-    fontSize: 12,
+    fontSize: typography.fontSize.cardTitle,
     fontWeight: typography.fontWeight.semibold,
     color: colors.textPrimary,
+    marginBottom: spacing.xs / 2,
   },
-  menuContainer: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.card,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xs,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-    marginBottom: spacing.xxl,
+  profileRole: {
+    fontSize: typography.fontSize.label,
+    color: colors.textSecondary,
+  },
+  eyebrow: {
+    fontSize: typography.fontSize.eyebrow,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.textMuted,
+    letterSpacing: typography.letterSpacing.wide,
+    textTransform: 'uppercase',
+    marginBottom: spacing.sm,
+  },
+  groupCard: {
+    paddingHorizontal: spacing.cardPadding,
+    marginBottom: spacing.sectionGap,
   },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderLight,
   },
   menuItemLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
+    flex: 1,
+  },
+  iconDisc: {
+    width: spacing.huge - spacing.xs,
+    height: spacing.huge - spacing.xs,
+    borderRadius: radii.pill,
+    backgroundColor: colors.limeSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   menuItemTitle: {
-    fontSize: 14,
+    fontSize: typography.fontSize.body,
     fontWeight: typography.fontWeight.medium,
     color: colors.textPrimary,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.divider,
   },
   unitsValueGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: spacing.xs,
   },
   unitsText: {
-    fontSize: 13,
+    fontSize: typography.fontSize.label,
     color: colors.textMuted,
   },
-  logoutButton: {
-    alignItems: 'center',
-    paddingVertical: spacing.md,
+  logoutCard: {
     marginBottom: spacing.xxl,
   },
+  logoutRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
   logoutText: {
-    fontSize: 15,
-    fontWeight: typography.fontWeight.bold,
+    fontSize: typography.fontSize.button,
+    fontWeight: typography.fontWeight.semibold,
     color: colors.status.critical.primary,
   },
 });

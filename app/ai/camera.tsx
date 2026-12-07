@@ -12,8 +12,8 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
-import { Card } from '../../components/ui/Card';
-import { Button } from '../../components/ui/Button';
+import { ScreenHeader } from '../../components/ui/ScreenHeader';
+import { IconButton } from '../../components/ui/IconButton';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
@@ -156,329 +156,319 @@ export default function CameraFeedScreen() {
   };
 
   return (
-    <ScreenContainer scroll={true} padding={true}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Camera Feed & AI</Text>
-        <TouchableOpacity
-          style={styles.headerIcon}
-          onPress={handlePickFromGallery}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Ionicons name="images-outline" size={22} color={colors.textPrimary} />
-        </TouchableOpacity>
-      </View>
+    <ScreenContainer scroll={true} padding={true} backgroundColor={colors.ink}>
+      <ScreenHeader
+        title="Leaf scan"
+        tone="dark"
+        onBack={() => router.back()}
+        right={
+          <IconButton
+            icon="images-outline"
+            variant="glass"
+            onPress={handlePickFromGallery}
+            disabled={isDiagnosing}
+            accessibilityLabel="Choose a photo from gallery"
+          />
+        }
+      />
 
-      {/* Main Viewfinder Card */}
-      <View style={styles.viewfinderCard}>
-        {/* Top Info Bar */}
-        <View style={styles.viewfinderHeader}>
-          <Text style={styles.liveViewText}>Target Viewfinder</Text>
-          <View style={styles.onBadge}>
-            <View style={styles.greenDot} />
-            <Text style={styles.onText}>AI READY</Text>
-          </View>
+      {/* Viewfinder (MOSS camera reference) */}
+      <View style={styles.cameraFrame}>
+        <Image
+          source={{ uri: selectedUri }}
+          style={styles.cameraStream}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        />
+
+        <View style={styles.onBadge}>
+          <View style={styles.greenDot} />
+          <Text style={styles.onText}>AI ready</Text>
         </View>
 
-        {/* Camera Image with Targeting Reticle */}
-        <View style={styles.cameraFrame}>
-          <Image
-            source={{ uri: selectedUri }}
-            style={styles.cameraStream}
-            resizeMode="cover"
-          />
-
-          {/* Viewfinder Target Brackets */}
+        {/* Viewfinder Target Brackets */}
+        <View style={styles.bracketArea} pointerEvents="none">
           <View style={[styles.cornerBracket, styles.topLeft]} />
           <View style={[styles.cornerBracket, styles.topRight]} />
           <View style={[styles.cornerBracket, styles.bottomLeft]} />
           <View style={[styles.cornerBracket, styles.bottomRight]} />
+          <View style={styles.scanLine} />
+        </View>
 
-          {/* Center Scan Reticle */}
-          <View style={styles.centerReticle}>
-            <Ionicons name="scan" size={40} color="rgba(255, 255, 255, 0.5)" />
+        <View style={styles.hintPill}>
+          <Text style={styles.hintText}>Keep the leaf inside the frame</Text>
+        </View>
+
+        {/* Analyzing Overlay */}
+        {isDiagnosing && (
+          <View style={styles.analyzingOverlay}>
+            <ActivityIndicator size="large" color={colors.lime} />
+            <Text style={styles.analyzingText}>MobileNetV3 Inference</Text>
+            <Text style={styles.analyzingSubtext}>{analysisStatus}</Text>
           </View>
-
-          {/* Analyzing Overlay */}
-          {isDiagnosing && (
-            <View style={styles.analyzingOverlay}>
-              <ActivityIndicator size="large" color={colors.leafGreen} />
-              <Text style={styles.analyzingText}>MobileNetV3 Inference</Text>
-              <Text style={styles.analyzingSubtext}>{analysisStatus}</Text>
-            </View>
-          )}
-        </View>
-
-        {/* Capture Timer Status */}
-        <View style={styles.captureInfoRow}>
-          <Ionicons name="radio-button-on" size={14} color={colors.leafGreen} />
-          <Text style={styles.captureTimerText}>
-            Align leaf within brackets for 224x224 classification
-          </Text>
-        </View>
-
-        {/* Quick Sample Presets */}
-        <Text style={styles.sampleSectionLabel}>Sample Leaf Presets</Text>
-        <View style={styles.thumbnailsRow}>
-          {SAMPLE_LEAF_IMAGES.map((sample, index) => (
-            <TouchableOpacity
-              key={`sample-${index}`}
-              style={[
-                styles.thumbnailWrapper,
-                selectedUri === sample.uri && styles.selectedThumbnail,
-              ]}
-              onPress={() => setSelectedUri(sample.uri)}
-              disabled={isDiagnosing}
-            >
-              <Image source={{ uri: sample.uri }} style={styles.thumbnail} />
-            </TouchableOpacity>
-          ))}
-        </View>
+        )}
       </View>
 
-      {/* Action Buttons */}
-      <View style={styles.actionButtonsColumn}>
-        <Button
-          title={isDiagnosing ? 'Analyzing...' : 'Diagnose Leaf in Viewfinder'}
-          onPress={handleCaptureNow}
-          variant="primary"
-          loading={isDiagnosing}
-          disabled={isDiagnosing}
-          fullWidth
-          style={styles.mainActionButton}
-        />
-
-        <View style={styles.secondaryActionsRow}>
+      {/* Quick Sample Presets */}
+      <Text style={styles.sampleSectionLabel}>Sample leaves</Text>
+      <View style={styles.thumbnailsRow}>
+        {SAMPLE_LEAF_IMAGES.map((sample, index) => (
           <TouchableOpacity
-            style={styles.secondaryButton}
-            onPress={handleTakePhoto}
+            key={`sample-${index}`}
+            style={[
+              styles.thumbnailWrapper,
+              selectedUri === sample.uri && styles.selectedThumbnail,
+            ]}
+            onPress={() => setSelectedUri(sample.uri)}
             disabled={isDiagnosing}
-            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`Sample leaf ${index + 1}`}
+            accessibilityState={{ selected: selectedUri === sample.uri, disabled: isDiagnosing }}
           >
-            <Ionicons name="camera" size={20} color={colors.primary} />
-            <Text style={styles.secondaryButtonText}>Take Photo</Text>
+            <Image source={{ uri: sample.uri }} style={styles.thumbnail} />
           </TouchableOpacity>
+        ))}
+      </View>
 
-          <TouchableOpacity
-            style={styles.secondaryButton}
+      {/* Capture controls */}
+      <View style={styles.controlsRow}>
+        <View style={styles.controlItem}>
+          <IconButton
+            icon="image-outline"
+            variant="glass"
+            size={52}
             onPress={handlePickFromGallery}
             disabled={isDiagnosing}
-            activeOpacity={0.7}
+            accessibilityLabel="Upload image"
+          />
+          <Text style={styles.controlLabel}>Upload</Text>
+        </View>
+
+        <View style={styles.controlItem}>
+          <TouchableOpacity
+            style={[styles.captureOuter, isDiagnosing && styles.captureDisabled]}
+            onPress={handleCaptureNow}
+            disabled={isDiagnosing}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={isDiagnosing ? 'Analyzing' : 'Diagnose leaf in viewfinder'}
+            accessibilityState={{ disabled: isDiagnosing, busy: isDiagnosing }}
           >
-            <Ionicons name="image" size={20} color={colors.primary} />
-            <Text style={styles.secondaryButtonText}>Upload Image</Text>
+            <View style={styles.captureInner}>
+              {isDiagnosing ? (
+                <ActivityIndicator color={colors.onLime} />
+              ) : (
+                <Ionicons name="scan" size={28} color={colors.onLime} />
+              )}
+            </View>
           </TouchableOpacity>
+          <Text style={styles.controlLabelStrong}>{isDiagnosing ? 'Analyzing…' : 'Diagnose'}</Text>
+        </View>
+
+        <View style={styles.controlItem}>
+          <IconButton
+            icon="camera-outline"
+            variant="glass"
+            size={52}
+            onPress={handleTakePhoto}
+            disabled={isDiagnosing}
+            accessibilityLabel="Take photo"
+          />
+          <Text style={styles.controlLabel}>Camera</Text>
         </View>
       </View>
     </ScreenContainer>
   );
 }
 
+const BRACKET = 34;
+
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  backButton: {
-    padding: spacing.xs,
-  },
-  title: {
-    fontSize: typography.fontSize.navTitle,
-    fontWeight: typography.fontWeight.bold,
-    color: colors.textPrimary,
-  },
-  headerIcon: {
-    padding: spacing.xs,
-  },
-  viewfinderCard: {
-    backgroundColor: '#0F1813',
-    borderRadius: radii.huge,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
-    overflow: 'hidden',
-  },
-  viewfinderHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.sm,
-    paddingHorizontal: spacing.xs,
-  },
-  liveViewText: {
-    fontSize: 16,
-    fontWeight: typography.fontWeight.bold,
-    color: '#FFFFFF',
-  },
-  onBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(52, 168, 83, 0.2)',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-    borderRadius: radii.pill,
-    gap: 4,
-  },
-  greenDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.leafGreen,
-  },
-  onText: {
-    fontSize: 11,
-    fontWeight: typography.fontWeight.bold,
-    color: '#34A853',
-  },
   cameraFrame: {
     width: '100%',
-    height: 250,
-    borderRadius: radii.lg,
+    height: 420,
+    borderRadius: radii.sheet,
     overflow: 'hidden',
-    position: 'relative',
-    marginBottom: spacing.md,
-    backgroundColor: '#000000',
+    marginTop: spacing.sm,
+    marginBottom: spacing.xl,
+    backgroundColor: colors.primaryDark,
   },
   cameraStream: {
     width: '100%',
     height: '100%',
   },
+  onBadge: {
+    position: 'absolute',
+    top: spacing.lg,
+    left: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.scrim,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 1,
+    borderRadius: radii.pill,
+    gap: 6,
+  },
+  greenDot: {
+    width: 7,
+    height: 7,
+    borderRadius: radii.pill,
+    backgroundColor: colors.lime,
+  },
+  onText: {
+    fontSize: typography.fontSize.caption,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.textInverse,
+  },
+  bracketArea: {
+    position: 'absolute',
+    top: 72,
+    bottom: 80,
+    left: spacing.huge,
+    right: spacing.huge,
+    justifyContent: 'center',
+  },
   cornerBracket: {
     position: 'absolute',
-    width: 24,
-    height: 24,
-    borderColor: '#FFFFFF',
+    width: BRACKET,
+    height: BRACKET,
+    borderColor: colors.lime,
   },
   topLeft: {
-    top: 16,
-    left: 16,
-    borderTopWidth: 2,
-    borderLeftWidth: 2,
-  },
-  topRight: {
-    top: 16,
-    right: 16,
-    borderTopWidth: 2,
-    borderRightWidth: 2,
-  },
-  bottomLeft: {
-    bottom: 16,
-    left: 16,
-    borderBottomWidth: 2,
-    borderLeftWidth: 2,
-  },
-  bottomRight: {
-    bottom: 16,
-    right: 16,
-    borderBottomWidth: 2,
-    borderRightWidth: 2,
-  },
-  centerReticle: {
-    position: 'absolute',
-    top: '50%',
-    left: '50%',
-    transform: [{ translateX: -20 }, { translateY: -20 }],
-  },
-  analyzingOverlay: {
-    position: 'absolute',
     top: 0,
     left: 0,
+    borderTopWidth: 3,
+    borderLeftWidth: 3,
+    borderTopLeftRadius: radii.xxl,
+  },
+  topRight: {
+    top: 0,
     right: 0,
+    borderTopWidth: 3,
+    borderRightWidth: 3,
+    borderTopRightRadius: radii.xxl,
+  },
+  bottomLeft: {
     bottom: 0,
-    backgroundColor: 'rgba(15, 24, 19, 0.88)',
+    left: 0,
+    borderBottomWidth: 3,
+    borderLeftWidth: 3,
+    borderBottomLeftRadius: radii.xxl,
+  },
+  bottomRight: {
+    bottom: 0,
+    right: 0,
+    borderBottomWidth: 3,
+    borderRightWidth: 3,
+    borderBottomRightRadius: radii.xxl,
+  },
+  scanLine: {
+    height: 2,
+    marginHorizontal: spacing.sm,
+    borderRadius: radii.pill,
+    backgroundColor: colors.lime,
+    opacity: 0.85,
+  },
+  hintPill: {
+    position: 'absolute',
+    bottom: spacing.lg,
+    alignSelf: 'center',
+    backgroundColor: colors.scrim,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.pill,
+  },
+  hintText: {
+    fontSize: typography.fontSize.caption,
+    color: colors.textInverse,
+    fontWeight: typography.fontWeight.medium,
+  },
+  analyzingOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: colors.scrim,
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.md,
   },
   analyzingText: {
-    marginTop: spacing.sm,
-    color: '#FFFFFF',
-    fontSize: 15,
+    marginTop: spacing.md,
+    color: colors.textInverse,
+    fontSize: typography.fontSize.bodyLarge,
     fontWeight: typography.fontWeight.bold,
   },
   analyzingSubtext: {
-    marginTop: 4,
-    color: '#A0B4A8',
-    fontSize: 12,
+    marginTop: spacing.xs,
+    color: colors.lime,
+    fontSize: typography.fontSize.caption,
     textAlign: 'center',
   },
-  captureInfoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: spacing.sm,
-    paddingHorizontal: spacing.xs,
-  },
-  captureTimerText: {
-    fontSize: 12,
-    color: '#A0B4A8',
-    fontWeight: typography.fontWeight.medium,
-  },
   sampleSectionLabel: {
-    fontSize: 11,
+    fontSize: typography.fontSize.eyebrow,
     fontWeight: typography.fontWeight.semibold,
-    color: '#71887C',
+    color: colors.navInactive,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: spacing.xs,
-    paddingHorizontal: spacing.xs,
+    letterSpacing: typography.letterSpacing.wide,
+    marginBottom: spacing.sm,
   },
   thumbnailsRow: {
     flexDirection: 'row',
     gap: spacing.sm,
-    paddingTop: spacing.xs,
+    marginBottom: spacing.xxl,
   },
   thumbnailWrapper: {
     flex: 1,
     aspectRatio: 1,
-    borderRadius: radii.sm,
+    borderRadius: radii.lg,
     overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    borderWidth: 2,
+    borderColor: colors.glass,
   },
   selectedThumbnail: {
-    borderColor: colors.leafGreen,
-    borderWidth: 2,
+    borderColor: colors.lime,
   },
   thumbnail: {
     width: '100%',
     height: '100%',
   },
-  actionButtonsColumn: {
-    gap: spacing.md,
+  controlsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-around',
     marginBottom: spacing.xxl,
   },
-  mainActionButton: {
-    width: '100%',
+  controlItem: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    minWidth: 72,
   },
-  secondaryActionsRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
+  controlLabel: {
+    fontSize: typography.fontSize.caption,
+    color: colors.navInactive,
   },
-  secondaryButton: {
-    flex: 1,
-    flexDirection: 'row',
+  controlLabelStrong: {
+    fontSize: typography.fontSize.caption,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.lime,
+  },
+  captureOuter: {
+    width: 84,
+    height: 84,
+    marginTop: -16,
+    borderRadius: radii.pill,
+    borderWidth: 3,
+    borderColor: colors.lime,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.button,
-    paddingVertical: spacing.md,
   },
-  secondaryButtonText: {
-    fontSize: 14,
-    fontWeight: typography.fontWeight.semibold,
-    color: colors.primary,
+  captureDisabled: {
+    opacity: 0.6,
+  },
+  captureInner: {
+    width: 68,
+    height: 68,
+    borderRadius: radii.pill,
+    backgroundColor: colors.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

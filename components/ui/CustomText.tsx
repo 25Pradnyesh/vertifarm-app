@@ -42,6 +42,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: typography.fontSize.screenTitle,
     lineHeight: typography.fontSize.screenTitle * typography.lineHeight.tight,
+    letterSpacing: typography.letterSpacing.tight,
   },
   body: {
     fontSize: typography.fontSize.body,

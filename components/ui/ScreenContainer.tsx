@@ -1,5 +1,5 @@
 import React, { ReactNode } from 'react';
-import { View, StyleSheet, ScrollView, ViewStyle, StyleProp } from 'react-native';
+import { View, ScrollView, ViewStyle, StyleProp } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../../constants/colors';
 import { spacing } from '../../constants/spacing';
@@ -10,6 +10,8 @@ interface ScreenContainerProps {
   padding?: boolean;
   backgroundColor?: string;
   edges?: ('top' | 'bottom' | 'left' | 'right')[];
+  /** Adds bottom room so scrolled content clears the floating tab bar. */
+  tabBarInset?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -19,6 +21,7 @@ export function ScreenContainer({
   padding = true,
   backgroundColor = colors.background,
   edges = ['top', 'bottom'],
+  tabBarInset = false,
   style,
 }: ScreenContainerProps) {
   const containerStyle: ViewStyle = {
@@ -28,6 +31,7 @@ export function ScreenContainer({
 
   const contentStyles: StyleProp<ViewStyle> = [
     padding && { paddingHorizontal: spacing.screenPadding },
+    tabBarInset && { paddingBottom: spacing.tabBarClearance },
     style,
   ];
 
@@ -47,6 +51,4 @@ export function ScreenContainer({
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({});
 

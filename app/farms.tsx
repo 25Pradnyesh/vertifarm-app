@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert } from 'react-native';
+import { View, Text, StyleSheet, Image, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../components/ui/ScreenContainer';
+import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
+import { IconButton } from '../components/ui/IconButton';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing } from '../constants/spacing';
@@ -30,68 +32,72 @@ export default function FarmsScreen() {
 
   return (
     <ScreenContainer scroll={true} padding={true}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => router.back()}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
-          </TouchableOpacity>
-          <Text style={styles.title}>My Farms</Text>
-        </View>
-
-        <TouchableOpacity
-          style={styles.addFarmButton}
-          onPress={handleAddFarm}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="add" size={16} color={colors.textInverse} />
-          <Text style={styles.addFarmText}>Add Farm</Text>
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title="My Farms"
+        onBack={() => router.back()}
+        right={
+          <IconButton
+            icon="add"
+            onPress={handleAddFarm}
+            accessibilityLabel="Add farm"
+            variant="lime"
+          />
+        }
+      />
 
       {/* Farms List */}
       <View style={styles.farmsList}>
         {farms.map((farm) => (
-          <TouchableOpacity
+          <Card
             key={farm.id}
+            variant="default"
+            padding="medium"
             onPress={() => router.replace('/(tabs)')}
-            activeOpacity={0.8}
+            accessibilityLabel={farm.name}
           >
-            <Card variant="default" padding="large" style={styles.farmCard}>
-              <View style={styles.farmTopRow}>
-                <View style={styles.farmTitleGroup}>
-                  <Text style={styles.farmName}>{farm.name}</Text>
-                  <Text style={styles.farmLocation}>{farm.location}</Text>
+            <View style={styles.farmTopRow}>
+              {farm.imageUrl ? (
+                <Image source={{ uri: farm.imageUrl }} style={styles.farmThumb} />
+              ) : (
+                <View style={styles.farmIconDisc}>
+                  <Ionicons name="leaf" size={spacing.iconSizeSmall} color={colors.primary} />
                 </View>
-                <Badge
-                  status={farm.isActive ? 'healthy' : 'offline'}
-                  label={farm.isActive ? 'Active' : 'Inactive'}
-                  variant="subtle"
-                  style={styles.farmBadge}
-                />
+              )}
+
+              <View style={styles.farmTitleGroup}>
+                <Text style={styles.farmName} numberOfLines={1}>{farm.name}</Text>
+                <Text style={styles.farmLocation} numberOfLines={1}>{farm.location}</Text>
               </View>
 
-              <View style={styles.farmDivider} />
+              <Badge
+                status={farm.isActive ? 'healthy' : 'offline'}
+                label={farm.isActive ? 'Active' : 'Inactive'}
+                variant="subtle"
+              />
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color={colors.textMuted}
+                style={styles.chevron}
+              />
+            </View>
 
-              <View style={styles.farmStatsRow}>
-                <View style={styles.statItem}>
-                  <Text style={styles.statNumber}>{farm.sensorCount}</Text>
-                  <Text style={styles.statLabel}>Sensors</Text>
-                </View>
+            <View style={styles.farmDivider} />
 
-                <View style={styles.statDivider} />
-
-                <View style={styles.statItem}>
-                  <Text style={styles.statNumber}>{farm.zoneCount}</Text>
-                  <Text style={styles.statLabel}>Zones</Text>
-                </View>
+            <View style={styles.farmStatsRow}>
+              <View style={styles.statItem}>
+                <Text style={styles.statNumber}>{farm.sensorCount}</Text>
+                <Text style={styles.statLabel}>Sensors</Text>
               </View>
-            </Card>
-          </TouchableOpacity>
+
+              <View style={styles.statDivider} />
+
+              <View style={styles.statItem}>
+                <Text style={styles.statNumber}>{farm.zoneCount}</Text>
+                <Text style={styles.statLabel}>Zones</Text>
+              </View>
+            </View>
+          </Card>
         ))}
       </View>
     </ScreenContainer>
@@ -99,70 +105,50 @@ export default function FarmsScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: spacing.sm,
-    marginBottom: spacing.xl,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  backButton: {
-    padding: spacing.xs,
-  },
-  title: {
-    fontSize: typography.fontSize.screenTitle,
-    fontWeight: typography.fontWeight.bold,
-    color: colors.textPrimary,
-  },
-  addFarmButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.primary,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 3,
-    borderRadius: radii.pill,
-    gap: 4,
-  },
-  addFarmText: {
-    fontSize: 13,
-    fontWeight: typography.fontWeight.semibold,
-    color: colors.textInverse,
-  },
   farmsList: {
-    gap: spacing.lg,
+    marginTop: spacing.xs,
+    gap: spacing.listItemGap,
     paddingBottom: spacing.xxl,
-  },
-  farmCard: {
-    borderRadius: radii.card,
   },
   farmTopRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
+  },
+  farmThumb: {
+    width: spacing.massive,
+    height: spacing.massive,
+    borderRadius: radii.lg,
+    backgroundColor: colors.surfaceSubtle,
+    marginRight: spacing.md,
+  },
+  farmIconDisc: {
+    width: spacing.massive,
+    height: spacing.massive,
+    borderRadius: radii.pill,
+    backgroundColor: colors.limeSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.md,
   },
   farmTitleGroup: {
     flex: 1,
+    marginRight: spacing.sm,
   },
   farmName: {
-    fontSize: 18,
-    fontWeight: typography.fontWeight.bold,
+    fontSize: typography.fontSize.cardTitle,
+    fontWeight: typography.fontWeight.semibold,
     color: colors.textPrimary,
-    marginBottom: 4,
+    marginBottom: spacing.xs / 2,
   },
   farmLocation: {
-    fontSize: 13,
+    fontSize: typography.fontSize.label,
     color: colors.textSecondary,
   },
-  farmBadge: {
-    paddingHorizontal: spacing.md,
+  chevron: {
+    marginLeft: spacing.sm,
   },
   farmDivider: {
-    height: 1,
+    height: StyleSheet.hairlineWidth,
     backgroundColor: colors.divider,
     marginVertical: spacing.md,
   },
@@ -176,18 +162,18 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   statNumber: {
-    fontSize: 16,
+    fontSize: typography.fontSize.navTitle,
     fontWeight: typography.fontWeight.bold,
     color: colors.textPrimary,
   },
   statLabel: {
-    fontSize: 13,
+    fontSize: typography.fontSize.label,
     color: colors.textSecondary,
   },
   statDivider: {
     width: 1,
-    height: 14,
-    backgroundColor: colors.border,
+    height: spacing.md + 2,
+    backgroundColor: colors.divider,
     marginHorizontal: spacing.lg,
   },
 });

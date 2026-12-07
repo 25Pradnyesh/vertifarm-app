@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../components/ui/ScreenContainer';
 import { Card } from '../components/ui/Card';
+import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing } from '../constants/spacing';
@@ -20,50 +21,39 @@ export default function RecommendationsScreen() {
     aiService.getRecommendations(activeTab).then(setItems);
   }, [activeTab]);
 
-  const getCategoryIcon = (category: string) => {
+  const getCategoryIcon = (category: RecommendationItem['category']) => {
     switch (category) {
       case 'irrigation':
-        return <Ionicons name="sunny" size={22} color={colors.metrics.light} />;
+        return <Ionicons name="sunny" size={spacing.iconSizeSmall} color={colors.metrics.light} />;
       case 'ph':
-        return <Ionicons name="flask" size={22} color={colors.leafGreen} />;
+        return <Ionicons name="flask" size={spacing.iconSizeSmall} color={colors.metrics.ph} />;
       case 'nutrition':
-        return <Ionicons name="speedometer" size={22} color={colors.metrics.tds} />;
+        return <Ionicons name="speedometer" size={spacing.iconSizeSmall} color={colors.metrics.tds} />;
       case 'environment':
-        return <Ionicons name="globe" size={22} color={colors.metrics.humidity} />;
+        return <Ionicons name="globe" size={spacing.iconSizeSmall} color={colors.metrics.humidity} />;
       default:
-        return <Ionicons name="bulb" size={22} color={colors.primary} />;
+        return <Ionicons name="bulb" size={spacing.iconSizeSmall} color={colors.primary} />;
     }
   };
 
-  const getCategoryBg = (category: string) => {
+  const getCategoryBg = (category: RecommendationItem['category']) => {
     switch (category) {
       case 'irrigation':
-        return '#FEF3C7';
+        return colors.metricsSurface.light;
       case 'ph':
-        return '#E8F5E9';
+        return colors.metricsSurface.ph;
       case 'nutrition':
-        return '#E6FFFA';
+        return colors.metricsSurface.tds;
       case 'environment':
-        return '#E0F2FE';
+        return colors.metricsSurface.humidity;
       default:
-        return colors.backgroundSecondary;
+        return colors.limeSoft;
     }
   };
 
   return (
     <ScreenContainer scroll={true} padding={true}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Recommendations</Text>
-        <View style={{ width: 24 }} />
-      </View>
+      <ScreenHeader title="Recommendations" onBack={() => router.back()} />
 
       {/* Tab Switcher Pills (For You / General) */}
       <View style={styles.tabsRow}>
@@ -71,6 +61,8 @@ export default function RecommendationsScreen() {
           style={[styles.tabPill, activeTab === 'forYou' && styles.tabPillActive]}
           onPress={() => setActiveTab('forYou')}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityState={{ selected: activeTab === 'forYou' }}
         >
           <Text style={[styles.tabText, activeTab === 'forYou' && styles.tabTextActive]}>
             For You
@@ -81,6 +73,8 @@ export default function RecommendationsScreen() {
           style={[styles.tabPill, activeTab === 'general' && styles.tabPillActive]}
           onPress={() => setActiveTab('general')}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityState={{ selected: activeTab === 'general' }}
         >
           <Text style={[styles.tabText, activeTab === 'general' && styles.tabTextActive]}>
             General
@@ -95,12 +89,12 @@ export default function RecommendationsScreen() {
             key={item.id}
             onPress={() => {
               if (item.actionableLink) {
-                router.push(item.actionableLink as any);
+                router.push(item.actionableLink);
               }
             }}
             activeOpacity={0.7}
           >
-            <Card variant="default" padding="medium" style={styles.recCard}>
+            <Card>
               <View style={styles.recRow}>
                 <View
                   style={[
@@ -116,7 +110,7 @@ export default function RecommendationsScreen() {
                   <Text style={styles.recDesc}>{item.description}</Text>
                 </View>
 
-                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                <Ionicons name="chevron-forward" size={spacing.lg} color={colors.textMuted} />
               </View>
             </Card>
           </TouchableOpacity>
@@ -127,79 +121,60 @@ export default function RecommendationsScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  backButton: {
-    padding: spacing.xs,
-  },
-  title: {
-    fontSize: typography.fontSize.screenTitle,
-    fontWeight: typography.fontWeight.bold,
-    color: colors.textPrimary,
-  },
   tabsRow: {
     flexDirection: 'row',
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
+    padding: spacing.xs,
+    borderRadius: radii.pill,
+    backgroundColor: colors.backgroundSecondary,
+    marginBottom: spacing.sectionGap,
   },
   tabPill: {
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.sm,
+    flex: 1,
+    minHeight: spacing.iconButton,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: radii.pill,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   tabPillActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: colors.lime,
   },
   tabText: {
-    fontSize: 13,
+    fontSize: typography.fontSize.label,
     fontWeight: typography.fontWeight.medium,
-    color: colors.textSecondary,
+    color: colors.textMuted,
   },
   tabTextActive: {
-    color: colors.textInverse,
+    color: colors.onLime,
     fontWeight: typography.fontWeight.semibold,
   },
   recommendationsList: {
-    gap: spacing.md,
+    gap: spacing.listItemGap,
     paddingBottom: spacing.xxl,
-  },
-  recCard: {
-    borderRadius: radii.card,
   },
   recRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.md,
   },
   iconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: spacing.massive,
+    height: spacing.massive,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: spacing.md,
   },
   textGroup: {
     flex: 1,
-    marginRight: spacing.sm,
+    gap: spacing.xs,
   },
   recTitle: {
-    fontSize: 15,
+    fontSize: typography.fontSize.cardTitle,
     fontWeight: typography.fontWeight.semibold,
-    color: colors.textPrimary,
-    marginBottom: 3,
+    color: colors.primary,
   },
   recDesc: {
-    fontSize: 13,
+    fontSize: typography.fontSize.body,
     color: colors.textSecondary,
-    lineHeight: 18,
+    lineHeight: typography.fontSize.body * typography.lineHeight.normal,
   },
 });

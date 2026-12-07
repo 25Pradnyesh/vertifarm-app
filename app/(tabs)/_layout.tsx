@@ -1,33 +1,61 @@
-import React from 'react';
+import React, { ComponentProps } from 'react';
 import { Tabs } from 'expo-router';
-import { View, StyleSheet, Platform } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../constants/colors';
-import { typography } from '../../constants/typography';
+import { spacing } from '../../constants/spacing';
+import { radii } from '../../constants/radii';
+
+type IconName = ComponentProps<typeof Ionicons>['name'];
+
+function TabIcon({ focused, icon, activeIcon }: { focused: boolean; icon: IconName; activeIcon: IconName }) {
+  return (
+    <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
+      <Ionicons
+        name={focused ? activeIcon : icon}
+        size={21}
+        color={focused ? colors.onLime : colors.navInactive}
+      />
+    </View>
+  );
+}
 
 export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
+        tabBarShowLabel: false,
+        tabBarActiveTintColor: colors.navActive,
+        tabBarInactiveTintColor: colors.navInactive,
         tabBarStyle: {
+          position: 'absolute',
+          left: spacing.screenPadding,
+          right: spacing.screenPadding,
+          bottom: Math.max(insets.bottom, spacing.lg),
+          height: spacing.tabBarHeight,
+          paddingTop: 0,
+          paddingBottom: 0,
+          borderRadius: radii.pill,
           backgroundColor: colors.navBackground,
-          borderTopColor: colors.navBorder,
-          borderTopWidth: 1,
-          height: Platform.OS === 'ios' ? 88 : 72,
-          paddingBottom: Platform.OS === 'ios' ? 28 : 12,
-          paddingTop: 8,
-          elevation: 8,
+          borderTopWidth: 0,
+          elevation: 12,
           shadowColor: colors.shadowColor,
-          shadowOffset: { width: 0, height: -2 },
-          shadowOpacity: 0.05,
-          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 10 },
+          shadowOpacity: 0.22,
+          shadowRadius: 24,
         },
-        tabBarLabelStyle: {
-          fontSize: typography.fontSize.tab,
-          fontWeight: typography.fontWeight.medium,
+        tabBarItemStyle: {
+          height: spacing.tabBarHeight,
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
+        tabBarIconStyle: {
+          width: spacing.iconButton + spacing.sm,
+          height: spacing.iconButton,
         },
       }}
     >
@@ -35,17 +63,17 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'Home',
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'home' : 'home-outline'} size={22} color={color} />
-          ),
+          tabBarAccessibilityLabel: 'Home',
+          tabBarIcon: ({ focused }) => <TabIcon focused={focused} icon="home-outline" activeIcon="home" />,
         }}
       />
       <Tabs.Screen
         name="analytics"
         options={{
           title: 'Analytics',
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'bar-chart' : 'bar-chart-outline'} size={22} color={color} />
+          tabBarAccessibilityLabel: 'Analytics',
+          tabBarIcon: ({ focused }) => (
+            <TabIcon focused={focused} icon="stats-chart-outline" activeIcon="stats-chart" />
           ),
         }}
       />
@@ -53,23 +81,17 @@ export default function TabsLayout() {
         name="ai-scan"
         options={{
           title: 'AI Scan',
-          tabBarIcon: ({ color, focused }) => (
-            <View style={styles.aiScanIconContainer}>
-              <Ionicons name="leaf" size={24} color={focused ? colors.leafGreen : color} />
-            </View>
-          ),
+          tabBarAccessibilityLabel: 'AI Scan',
+          tabBarIcon: ({ focused }) => <TabIcon focused={focused} icon="scan-outline" activeIcon="scan" />,
         }}
       />
       <Tabs.Screen
         name="alerts"
         options={{
           title: 'Alerts',
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons
-              name={focused ? 'notifications' : 'notifications-outline'}
-              size={22}
-              color={color}
-            />
+          tabBarAccessibilityLabel: 'Alerts',
+          tabBarIcon: ({ focused }) => (
+            <TabIcon focused={focused} icon="notifications-outline" activeIcon="notifications" />
           ),
         }}
       />
@@ -77,13 +99,8 @@ export default function TabsLayout() {
         name="more"
         options={{
           title: 'More',
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons
-              name={focused ? 'ellipsis-horizontal' : 'ellipsis-horizontal-outline'}
-              size={22}
-              color={color}
-            />
-          ),
+          tabBarAccessibilityLabel: 'More',
+          tabBarIcon: ({ focused }) => <TabIcon focused={focused} icon="grid-outline" activeIcon="grid" />,
         }}
       />
     </Tabs>
@@ -91,8 +108,14 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  aiScanIconContainer: {
+  iconWrap: {
+    width: spacing.iconButton + spacing.sm,
+    height: spacing.iconButton,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  iconWrapActive: {
+    backgroundColor: colors.lime,
   },
 });

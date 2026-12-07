@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
+  ImageBackground,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,6 +16,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Google from 'expo-auth-session/providers/google';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { Button } from '../../components/ui/Button';
+import { IconButton } from '../../components/ui/IconButton';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
@@ -158,22 +160,33 @@ export default function LoginScreen() {
 
   return (
     <ScreenContainer scroll={true} padding={true}>
-      {/* Back Button */}
-      <TouchableOpacity
-        style={styles.backButton}
-        onPress={() => router.back()}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-      >
-        <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
-      </TouchableOpacity>
-
-      {/* Logo */}
-      <View style={styles.logoContainer}>
-        <Ionicons name="leaf" size={48} color={colors.leafGreen} />
+      {/* Header */}
+      <View style={styles.headerRow}>
+        <IconButton icon="arrow-back" onPress={() => router.back()} accessibilityLabel="Go back" />
+        <View style={styles.brandPill}>
+          <View style={styles.logoDisc}>
+            <Ionicons name="leaf" size={14} color={colors.onLime} />
+          </View>
+          <Text style={styles.brandText}>VertiFarm</Text>
+        </View>
       </View>
 
+      {/* Photo banner */}
+      <ImageBackground
+        source={{ uri: 'https://images.unsplash.com/photo-1530836369250-ef72a3f5cda8?w=900' }}
+        style={styles.banner}
+        imageStyle={styles.bannerImage}
+        resizeMode="cover"
+        accessibilityIgnoresInvertColors
+      >
+        <View style={styles.bannerChip}>
+          <View style={styles.bannerDot} />
+          <Text style={styles.bannerChipText}>Greenhouse 1 · live</Text>
+        </View>
+      </ImageBackground>
+
       {/* Title */}
-      <Text style={styles.title}>Welcome Back</Text>
+      <Text style={styles.title}>Welcome back</Text>
       <Text style={styles.subtitle}>Sign in to your VertiFarm account</Text>
 
       {/* Error Message Box */}
@@ -242,7 +255,7 @@ export default function LoginScreen() {
 
       {/* Login Button */}
       <Button
-        title="Login"
+        title="Log in"
         onPress={handleLogin}
         variant="primary"
         fullWidth
@@ -316,22 +329,78 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  backButton: {
-    marginTop: spacing.md,
-    marginBottom: spacing.xl,
-  },
-  logoContainer: {
+  headerRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.xl,
+    justifyContent: 'space-between',
+    marginTop: spacing.md,
+    marginBottom: spacing.lg,
   },
-  title: {
-    fontSize: 28,
+  brandPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingLeft: spacing.xs + 2,
+    paddingRight: spacing.lg,
+    height: spacing.iconButton,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface,
+  },
+  logoDisc: {
+    width: 32,
+    height: 32,
+    borderRadius: radii.pill,
+    backgroundColor: colors.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandText: {
+    fontSize: typography.fontSize.body,
     fontWeight: typography.fontWeight.bold,
     color: colors.textPrimary,
-    marginBottom: spacing.sm,
+  },
+  banner: {
+    height: 168,
+    borderRadius: radii.cardLarge,
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+    padding: spacing.lg,
+    marginBottom: spacing.xxl,
+    backgroundColor: colors.primary,
+  },
+  bannerImage: {
+    borderRadius: radii.cardLarge,
+  },
+  bannerChip: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radii.pill,
+    backgroundColor: colors.lime,
+  },
+  bannerDot: {
+    width: 7,
+    height: 7,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primary,
+  },
+  bannerChipText: {
+    fontSize: typography.fontSize.caption,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.onLime,
+  },
+  title: {
+    fontSize: typography.fontSize.screenTitle,
+    fontWeight: typography.fontWeight.bold,
+    letterSpacing: typography.letterSpacing.tight,
+    color: colors.textPrimary,
+    marginBottom: spacing.xs,
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: typography.fontSize.body,
     color: colors.textSecondary,
     marginBottom: spacing.xxl,
   },
@@ -339,21 +408,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.status.critical.background,
-    borderWidth: 1,
-    borderColor: colors.status.critical.border,
-    borderRadius: radii.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    borderRadius: radii.input,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     marginBottom: spacing.lg,
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   errorText: {
-    fontSize: 13,
+    fontSize: typography.fontSize.label,
     color: colors.status.critical.text,
     flex: 1,
   },
   inputContainer: {
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
   },
   inputWrapper: {
     flexDirection: 'row',
@@ -361,29 +428,31 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radii.input,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    minHeight: 56,
     borderWidth: 1,
-    borderColor: colors.borderLight,
+    borderColor: colors.border,
   },
   input: {
     flex: 1,
-    marginLeft: spacing.sm,
+    marginLeft: spacing.md,
+    paddingVertical: spacing.md,
     fontSize: typography.fontSize.input,
     color: colors.textPrimary,
   },
   forgotPassword: {
     alignSelf: 'flex-end',
+    marginTop: spacing.xs,
     marginBottom: spacing.xl,
   },
   forgotPasswordText: {
-    fontSize: 13,
-    color: colors.primary,
-    fontWeight: typography.fontWeight.medium,
+    fontSize: typography.fontSize.label,
+    color: colors.primaryLight,
+    fontWeight: typography.fontWeight.semibold,
   },
   dividerContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: spacing.xxl,
+    marginVertical: spacing.xl,
   },
   divider: {
     flex: 1,
@@ -392,13 +461,13 @@ const styles = StyleSheet.create({
   },
   dividerText: {
     marginHorizontal: spacing.md,
-    fontSize: 12,
+    fontSize: typography.fontSize.caption,
     color: colors.textMuted,
   },
   socialContainer: {
     flexDirection: 'row',
     gap: spacing.md,
-    marginBottom: spacing.xl,
+    marginBottom: spacing.lg,
   },
   socialButton: {
     flex: 1,
@@ -406,20 +475,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surface,
-    borderRadius: radii.button,
-    paddingVertical: spacing.md,
+    borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.border,
     gap: spacing.sm,
-    minHeight: 48,
+    minHeight: 52,
   },
   socialButtonDisabled: {
-    opacity: 0.45,
-    backgroundColor: colors.backgroundSecondary,
+    opacity: 0.5,
   },
   socialButtonText: {
-    fontSize: 14,
-    fontWeight: typography.fontWeight.medium,
+    fontSize: typography.fontSize.body,
+    fontWeight: typography.fontWeight.semibold,
     color: colors.textPrimary,
   },
   socialButtonTextDisabled: {
@@ -427,36 +494,34 @@ const styles = StyleSheet.create({
   },
   oauthNoticeContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.backgroundSecondary,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-    borderRadius: radii.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    alignItems: 'flex-start',
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: radii.input,
+    padding: spacing.md,
     marginBottom: spacing.lg,
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   oauthNoticeText: {
-    fontSize: 12,
+    fontSize: typography.fontSize.caption,
     color: colors.textSecondary,
     flex: 1,
-    lineHeight: 16,
+    lineHeight: typography.fontSize.caption * typography.lineHeight.relaxed,
   },
   signupContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: spacing.lg,
+    marginTop: spacing.md,
     marginBottom: spacing.xxl,
   },
   signupText: {
-    fontSize: 14,
+    fontSize: typography.fontSize.body,
     color: colors.textSecondary,
   },
   signupLink: {
-    fontSize: 14,
-    color: colors.primary,
-    fontWeight: typography.fontWeight.semibold,
+    fontSize: typography.fontSize.body,
+    color: colors.textPrimary,
+    fontWeight: typography.fontWeight.bold,
+    textDecorationLine: 'underline',
   },
 });

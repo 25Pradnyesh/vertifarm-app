@@ -15,13 +15,15 @@ export const radii = {
   pill: 999, // Full pill shape for badges/chips
 
   // Semantic aliases
-  button: 12,
-  input: 12,
-  card: 18,
-  cardLarge: 20,
+  button: 999, // Pill buttons
+  input: 16,
+  card: 24,
+  cardLarge: 28,
   badge: 999,
   chip: 999,
-  modal: 20,
+  modal: 28,
+  sheet: 32, // Bottom sheets / large media
+  iconButton: 999,
 };
 
 export type Radii = typeof radii;

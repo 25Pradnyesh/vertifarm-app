@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { View, Text, StyleSheet, Alert } from 'react-native';
+import { useLocalSearchParams, useRouter, Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
+import { ScreenHeader } from '../../components/ui/ScreenHeader';
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -53,18 +54,7 @@ export default function AlertDetailsScreen() {
 
   return (
     <ScreenContainer scroll={true} padding={true}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Alert Details</Text>
-        <View style={{ width: 24 }} />
-      </View>
+      <ScreenHeader title="Alert Details" onBack={() => router.back()} />
 
       {/* Hero Severity Card */}
       <Card variant="default" padding="large" style={styles.heroCard}>
@@ -76,43 +66,106 @@ export default function AlertDetailsScreen() {
         >
           <Ionicons
             name={alert?.severity === 'info' ? 'checkmark-circle' : 'warning'}
-            size={40}
+            size={spacing.iconSizeLarge + spacing.sm}
             color={getSeverityColor(alert?.severity)}
           />
         </View>
 
         <Text style={styles.alertTitle}>{alert?.title || 'Alert'}</Text>
-        <Text style={styles.alertTime}>{alert?.timestamp} • {alert?.zoneName || 'Greenhouse 1'}</Text>
+        <Text style={styles.alertTime}>
+          {alert?.timestamp} • {alert?.zoneName || 'Greenhouse 1'}
+        </Text>
 
         <Badge
           status={alert?.severity || 'warning'}
           label={alert?.severity ? alert.severity.toUpperCase() : 'ALERT'}
-          variant="solid"
-          style={styles.heroBadge}
+          variant="subtle"
+          size="medium"
         />
       </Card>
 
-      {/* Telemetry Comparison: Current vs Threshold */}
-      <View style={styles.comparisonRow}>
-        <Card variant="default" padding="medium" style={styles.comparisonCard}>
-          <Text style={styles.comparisonLabel}>Current Value</Text>
-          <Text style={[styles.comparisonValue, { color: getSeverityColor(alert?.severity) }]}>
-            {alert?.currentValue || '--'}
-          </Text>
-        </Card>
+      {/* Telemetry Evidence Card (MOSS Identification pattern) */}
+      <Text style={styles.eyebrow}>Telemetry Evidence</Text>
+      <Card variant="default" padding="none" style={styles.evidenceCard}>
+        <View style={styles.evidenceRow}>
+          <View style={styles.evidenceLeft}>
+            <View style={styles.evidenceIconDisc}>
+              <Ionicons name="pulse-outline" size={spacing.iconSizeSmall} color={colors.primary} />
+            </View>
+            <Text style={styles.evidenceLabel}>Current Value</Text>
+          </View>
+          <View style={styles.evidenceRight}>
+            <Text style={[styles.evidenceVerdictStrong, { color: getSeverityColor(alert?.severity) }]}>
+              {alert?.currentValue || '--'}
+            </Text>
+            <View style={[styles.statusDot, { backgroundColor: getSeverityColor(alert?.severity) }]} />
+          </View>
+        </View>
 
-        <Card variant="default" padding="medium" style={styles.comparisonCard}>
-          <Text style={styles.comparisonLabel}>Threshold Trigger</Text>
-          <Text style={styles.comparisonValue}>
-            {alert?.thresholdValue || '--'}
-          </Text>
-        </Card>
-      </View>
+        <View style={styles.divider} />
+
+        <View style={styles.evidenceRow}>
+          <View style={styles.evidenceLeft}>
+            <View style={styles.evidenceIconDisc}>
+              <Ionicons name="speedometer-outline" size={spacing.iconSizeSmall} color={colors.primary} />
+            </View>
+            <Text style={styles.evidenceLabel}>Threshold Trigger</Text>
+          </View>
+          <View style={styles.evidenceRight}>
+            <Text style={styles.evidenceVerdict}>{alert?.thresholdValue || '--'}</Text>
+            <View style={[styles.statusDot, { backgroundColor: colors.primary }]} />
+          </View>
+        </View>
+
+        <View style={styles.divider} />
+
+        <View style={styles.evidenceRow}>
+          <View style={styles.evidenceLeft}>
+            <View style={styles.evidenceIconDisc}>
+              <Ionicons name="leaf-outline" size={spacing.iconSizeSmall} color={colors.primary} />
+            </View>
+            <Text style={styles.evidenceLabel}>Zone</Text>
+          </View>
+          <View style={styles.evidenceRight}>
+            <Text style={styles.evidenceVerdict}>{alert?.zoneName || 'Greenhouse 1'}</Text>
+            <View style={[styles.statusDot, { backgroundColor: colors.status.info.primary }]} />
+          </View>
+        </View>
+
+        <View style={styles.divider} />
+
+        <View style={styles.evidenceRow}>
+          <View style={styles.evidenceLeft}>
+            <View style={styles.evidenceIconDisc}>
+              <Ionicons name="shield-checkmark-outline" size={spacing.iconSizeSmall} color={colors.primary} />
+            </View>
+            <Text style={styles.evidenceLabel}>Status</Text>
+          </View>
+          <View style={styles.evidenceRight}>
+            <Text style={styles.evidenceVerdict}>
+              {alert?.isResolved ? 'Resolved' : 'Active'}
+            </Text>
+            <View
+              style={[
+                styles.statusDot,
+                {
+                  backgroundColor: alert?.isResolved
+                    ? colors.status.healthy.primary
+                    : colors.status.warning.primary,
+                },
+              ]}
+            />
+          </View>
+        </View>
+      </Card>
 
       {/* Agronomic Recommendation */}
+      <Text style={styles.eyebrow}>Guidance</Text>
       <Card variant="default" padding="large" style={styles.recommendationCard}>
         <View style={styles.recHeader}>
-          <Ionicons name="bulb-outline" size={22} color={colors.primary} />
+          <View style={styles.recIconDisc}>
+            <Ionicons name="bulb-outline" size={spacing.iconSizeSmall} color={colors.primary} />
+          </View>
           <Text style={styles.recTitle}>Recommended Action</Text>
         </View>
         <Text style={styles.recBody}>
@@ -125,10 +178,9 @@ export default function AlertDetailsScreen() {
         {alert?.metric && (
           <Button
             title="Inspect Live Telemetry"
-            onPress={() => router.push(`/live-data/${alert.metric}` as any)}
-            variant="outline"
+            onPress={() => router.push(`/live-data/${alert.metric}` as Href)}
+            variant="secondary"
             fullWidth
-            style={styles.liveButton}
           />
         )}
 
@@ -146,99 +198,121 @@ export default function AlertDetailsScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  backButton: {
-    padding: spacing.xs,
-  },
-  title: {
-    fontSize: typography.fontSize.navTitle,
-    fontWeight: typography.fontWeight.bold,
-    color: colors.textPrimary,
-  },
   heroCard: {
     alignItems: 'center',
-    marginBottom: spacing.lg,
-    borderRadius: radii.card,
+    marginTop: spacing.xs,
+    marginBottom: spacing.sectionGap,
   },
   heroIconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: spacing.massive + spacing.xxl,
+    height: spacing.massive + spacing.xxl,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.md,
   },
   alertTitle: {
-    fontSize: 20,
-    fontWeight: typography.fontWeight.bold,
+    fontSize: typography.fontSize.sectionTitle,
+    fontWeight: typography.fontWeight.semibold,
     color: colors.textPrimary,
     textAlign: 'center',
-    marginBottom: 4,
+    marginBottom: spacing.xs,
   },
   alertTime: {
-    fontSize: 13,
+    fontSize: typography.fontSize.label,
     color: colors.textSecondary,
     marginBottom: spacing.md,
   },
-  heroBadge: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: 4,
+  eyebrow: {
+    fontSize: typography.fontSize.eyebrow,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.textMuted,
+    letterSpacing: typography.letterSpacing.wide,
+    textTransform: 'uppercase',
+    marginBottom: spacing.sm,
   },
-  comparisonRow: {
+  evidenceCard: {
+    marginBottom: spacing.sectionGap,
+    paddingHorizontal: spacing.cardPadding,
+  },
+  evidenceRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.md + 2,
     gap: spacing.md,
-    marginBottom: spacing.lg,
   },
-  comparisonCard: {
+  evidenceLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
     flex: 1,
+  },
+  evidenceIconDisc: {
+    width: spacing.huge - spacing.xs,
+    height: spacing.huge - spacing.xs,
+    borderRadius: radii.pill,
+    backgroundColor: colors.limeSoft,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radii.card,
   },
-  comparisonLabel: {
-    fontSize: 12,
-    color: colors.textMuted,
-    marginBottom: 4,
-  },
-  comparisonValue: {
-    fontSize: 22,
-    fontWeight: typography.fontWeight.bold,
+  evidenceLabel: {
+    fontSize: typography.fontSize.body,
+    fontWeight: typography.fontWeight.medium,
     color: colors.textPrimary,
   },
+  evidenceRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  evidenceVerdict: {
+    fontSize: typography.fontSize.body,
+    fontWeight: typography.fontWeight.medium,
+    color: colors.textSecondary,
+  },
+  evidenceVerdictStrong: {
+    fontSize: typography.fontSize.bodyLarge,
+    fontWeight: typography.fontWeight.bold,
+  },
+  statusDot: {
+    width: spacing.sm,
+    height: spacing.sm,
+    borderRadius: radii.pill,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.divider,
+  },
   recommendationCard: {
-    borderRadius: radii.card,
-    marginBottom: spacing.xl,
-    backgroundColor: colors.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: colors.border,
+    marginBottom: spacing.sectionGap,
   },
   recHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
+    gap: spacing.md,
+    marginBottom: spacing.md,
+  },
+  recIconDisc: {
+    width: spacing.huge - spacing.xs,
+    height: spacing.huge - spacing.xs,
+    borderRadius: radii.pill,
+    backgroundColor: colors.limeSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   recTitle: {
-    fontSize: 15,
+    fontSize: typography.fontSize.cardTitle,
     fontWeight: typography.fontWeight.semibold,
-    color: colors.primary,
+    color: colors.textPrimary,
   },
   recBody: {
-    fontSize: 14,
-    color: colors.textPrimary,
-    lineHeight: 20,
+    fontSize: typography.fontSize.body,
+    color: colors.textSecondary,
+    lineHeight: typography.fontSize.body * typography.lineHeight.relaxed,
   },
   actionsContainer: {
     gap: spacing.md,
     marginBottom: spacing.xxl,
-  },
-  liveButton: {
-    marginBottom: spacing.xs,
   },
 });

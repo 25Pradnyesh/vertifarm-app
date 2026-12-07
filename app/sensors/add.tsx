@@ -1,16 +1,18 @@
-import React, { useState } from 'react';
+import React, { useState, ComponentProps } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
-import { Card } from '../../components/ui/Card';
+import { ScreenHeader } from '../../components/ui/ScreenHeader';
 import { Button } from '../../components/ui/Button';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 
-const SENSOR_MODELS = [
+type IconName = ComponentProps<typeof Ionicons>['name'];
+
+const SENSOR_MODELS: Array<{ id: string; name: string; metric: string; icon: IconName }> = [
   { id: 'DHT22', name: 'DHT22', metric: 'Temperature & Humidity', icon: 'thermometer-outline' },
   { id: 'Capacitive', name: 'Capacitive v1.2', metric: 'Soil Moisture', icon: 'water-outline' },
   { id: 'Analog-pH', name: 'Analog Probe', metric: 'Soil pH', icon: 'flask-outline' },
@@ -47,118 +49,125 @@ export default function AddSensorScreen() {
   };
 
   return (
-    <ScreenContainer scroll={true} padding={true}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Add Sensor</Text>
-        <View style={{ width: 24 }} />
+    <ScreenContainer scroll={false} padding={false}>
+      <View style={styles.headerWrap}>
+        <ScreenHeader title="Add Sensor" onBack={() => router.back()} />
       </View>
 
-      <Text style={styles.sectionSubtitle}>
-        Select hardware model and assign to a vertical farming zone.
-      </Text>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={styles.sectionSubtitle}>
+          Select hardware model and assign to a vertical farming zone.
+        </Text>
 
-      {/* Sensor Hardware Type Grid */}
-      <Text style={styles.fieldLabel}>Hardware Model</Text>
-      <View style={styles.modelGrid}>
-        {SENSOR_MODELS.map((item) => {
-          const isSelected = selectedModel === item.id;
-          return (
-            <TouchableOpacity
-              key={item.id}
-              style={[styles.modelCard, isSelected && styles.modelCardActive]}
-              onPress={() => setSelectedModel(item.id)}
-              activeOpacity={0.7}
-            >
-              <View
-                style={[
-                  styles.modelIconCircle,
-                  isSelected && styles.modelIconCircleActive,
-                ]}
-              >
-                <Ionicons
-                  name={item.icon as any}
-                  size={20}
-                  color={isSelected ? colors.primary : colors.textSecondary}
-                />
-              </View>
-              <Text style={[styles.modelName, isSelected && styles.modelNameActive]}>
-                {item.name}
-              </Text>
-              <Text style={styles.modelMetric}>{item.metric}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      {/* Sensor Name Input */}
-      <View style={styles.inputGroup}>
-        <Text style={styles.fieldLabel}>Sensor Display Name</Text>
-        <View style={styles.inputWrapper}>
-          <Ionicons name="hardware-chip-outline" size={20} color={colors.textSecondary} />
-          <TextInput
-            style={styles.input}
-            value={sensorName}
-            onChangeText={setSensorName}
-            placeholder="e.g. Canopy Temperature DHT22"
-            placeholderTextColor={colors.textMuted}
-          />
-        </View>
-      </View>
-
-      {/* Target Zone Selection */}
-      <View style={styles.inputGroup}>
-        <Text style={styles.fieldLabel}>Target Zone</Text>
-        <View style={styles.chipRow}>
-          {ZONES.map((zone) => {
-            const isSelected = selectedZone === zone;
+        {/* Sensor Hardware Type Grid */}
+        <Text style={styles.fieldLabel}>Hardware Model</Text>
+        <View style={styles.modelGrid}>
+          {SENSOR_MODELS.map((item) => {
+            const isSelected = selectedModel === item.id;
             return (
               <TouchableOpacity
-                key={zone}
-                style={[styles.chip, isSelected && styles.chipActive]}
-                onPress={() => setSelectedZone(zone)}
+                key={item.id}
+                style={[styles.modelCard, isSelected && styles.modelCardActive]}
+                onPress={() => setSelectedModel(item.id)}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected }}
               >
-                <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
-                  {zone}
+                <View
+                  style={[
+                    styles.modelIconCircle,
+                    isSelected && styles.modelIconCircleActive,
+                  ]}
+                >
+                  <Ionicons
+                    name={item.icon}
+                    size={spacing.iconSizeSmall}
+                    color={isSelected ? colors.onLime : colors.textSecondary}
+                  />
+                </View>
+                <Text style={[styles.modelName, isSelected && styles.modelNameActive]}>
+                  {item.name}
                 </Text>
+                <Text style={styles.modelMetric}>{item.metric}</Text>
               </TouchableOpacity>
             );
           })}
         </View>
-      </View>
 
-      {/* Sampling Frequency */}
-      <View style={styles.inputGroup}>
-        <Text style={styles.fieldLabel}>Sampling Frequency</Text>
-        <View style={styles.frequencyRow}>
-          {['1s', '5s', '15s', '30s', '60s'].map((freq) => {
-            const isSelected = pollingRate === freq;
-            return (
-              <TouchableOpacity
-                key={freq}
-                style={[styles.freqPill, isSelected && styles.freqPillActive]}
-                onPress={() => setPollingRate(freq)}
-                activeOpacity={0.7}
-              >
-                <Text style={[styles.freqText, isSelected && styles.freqTextActive]}>
-                  {freq}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+        {/* Sensor Name Input */}
+        <View style={styles.inputGroup}>
+          <Text style={styles.fieldLabel}>Sensor Display Name</Text>
+          <View style={styles.inputWrapper}>
+            <Ionicons name="hardware-chip-outline" size={spacing.iconSizeSmall} color={colors.textSecondary} />
+            <TextInput
+              style={styles.input}
+              value={sensorName}
+              onChangeText={setSensorName}
+              placeholder="e.g. Canopy Temperature DHT22"
+              placeholderTextColor={colors.textMuted}
+            />
+          </View>
         </View>
-      </View>
 
-      {/* Submit Button */}
-      <View style={styles.submitContainer}>
+        {/* Target Zone Selection */}
+        <View style={styles.inputGroup}>
+          <Text style={styles.fieldLabel}>Target Zone</Text>
+          <View style={styles.chipRow}>
+            {ZONES.map((zone) => {
+              const isSelected = selectedZone === zone;
+              return (
+                <TouchableOpacity
+                  key={zone}
+                  style={[styles.chip, isSelected && styles.chipActive]}
+                  onPress={() => setSelectedZone(zone)}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
+                >
+                  <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
+                    {zone}
+                  </Text>
+                  {isSelected && (
+                    <Ionicons name="checkmark-circle" size={spacing.iconSizeSmall} color={colors.primary} />
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Sampling Frequency */}
+        <View style={styles.inputGroup}>
+          <Text style={styles.fieldLabel}>Sampling Frequency</Text>
+          <View style={styles.frequencyRow}>
+            {['1s', '5s', '15s', '30s', '60s'].map((freq) => {
+              const isSelected = pollingRate === freq;
+              return (
+                <TouchableOpacity
+                  key={freq}
+                  style={[styles.freqPill, isSelected && styles.freqPillActive]}
+                  onPress={() => setPollingRate(freq)}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
+                >
+                  <Text style={[styles.freqText, isSelected && styles.freqTextActive]}>
+                    {freq}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+      </ScrollView>
+
+      {/* Pinned Primary CTA */}
+      <View style={styles.footer}>
         <Button
           title="Pair & Save Sensor"
           onPress={handleSaveSensor}
@@ -172,28 +181,24 @@ export default function AddSensorScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: spacing.sm,
-    marginBottom: spacing.sm,
+  headerWrap: {
+    paddingHorizontal: spacing.screenPadding,
   },
-  backButton: {
-    padding: spacing.xs,
+  scroll: {
+    flex: 1,
   },
-  title: {
-    fontSize: typography.fontSize.navTitle,
-    fontWeight: typography.fontWeight.bold,
-    color: colors.textPrimary,
+  scrollContent: {
+    paddingHorizontal: spacing.screenPadding,
+    paddingBottom: spacing.xxl,
   },
   sectionSubtitle: {
-    fontSize: 13,
+    fontSize: typography.fontSize.body,
     color: colors.textSecondary,
-    marginBottom: spacing.lg,
+    lineHeight: typography.fontSize.body * typography.lineHeight.normal,
+    marginBottom: spacing.xl,
   },
   fieldLabel: {
-    fontSize: 14,
+    fontSize: typography.fontSize.label,
     fontWeight: typography.fontWeight.semibold,
     color: colors.textPrimary,
     marginBottom: spacing.sm,
@@ -201,57 +206,59 @@ const styles = StyleSheet.create({
   modelGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
+    gap: spacing.cardGap,
+    marginBottom: spacing.xl,
   },
   modelCard: {
     width: '48%',
     backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.border,
     borderRadius: radii.card,
-    padding: spacing.md,
+    padding: spacing.cardPadding,
     alignItems: 'flex-start',
+    shadowColor: colors.shadowColor,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 1,
   },
   modelCardActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.surfaceSubtle,
+    backgroundColor: colors.limeSoft,
   },
   modelIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.backgroundSecondary,
+    width: spacing.huge,
+    height: spacing.huge,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.sm,
   },
   modelIconCircleActive: {
-    backgroundColor: colors.primaryMuted,
+    backgroundColor: colors.lime,
   },
   modelName: {
-    fontSize: 13,
+    fontSize: typography.fontSize.body,
     fontWeight: typography.fontWeight.semibold,
     color: colors.textPrimary,
-    marginBottom: 2,
+    marginBottom: spacing.xs / 2,
   },
   modelNameActive: {
     color: colors.primary,
   },
   modelMetric: {
-    fontSize: 11,
+    fontSize: typography.fontSize.caption,
     color: colors.textSecondary,
   },
   inputGroup: {
-    marginBottom: spacing.lg,
+    marginBottom: spacing.xl,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
     borderRadius: radii.input,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.inputPadding,
+    paddingVertical: spacing.md + 2,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -263,22 +270,25 @@ const styles = StyleSheet.create({
   },
   chipRow: {
     flexDirection: 'column',
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   chip: {
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
     backgroundColor: colors.surface,
-    borderRadius: radii.sm,
+    borderRadius: radii.input,
     borderWidth: 1,
     borderColor: colors.border,
   },
   chipActive: {
-    backgroundColor: colors.primaryMuted,
-    borderColor: colors.primary,
+    backgroundColor: colors.limeSoft,
+    borderColor: colors.limeDeep,
   },
   chipText: {
-    fontSize: 13,
+    fontSize: typography.fontSize.body,
     color: colors.textSecondary,
     fontWeight: typography.fontWeight.medium,
   },
@@ -292,7 +302,7 @@ const styles = StyleSheet.create({
   },
   freqPill: {
     flex: 1,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.sm + 2,
     backgroundColor: colors.surface,
     borderRadius: radii.pill,
     borderWidth: 1,
@@ -300,20 +310,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   freqPillActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: colors.lime,
+    borderColor: colors.lime,
   },
   freqText: {
-    fontSize: 13,
+    fontSize: typography.fontSize.label,
     fontWeight: typography.fontWeight.medium,
     color: colors.textSecondary,
   },
   freqTextActive: {
-    color: colors.textInverse,
+    color: colors.onLime,
     fontWeight: typography.fontWeight.semibold,
   },
-  submitContainer: {
-    marginTop: spacing.md,
-    marginBottom: spacing.xxl,
+  footer: {
+    paddingHorizontal: spacing.screenPadding,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.lg,
+    backgroundColor: colors.background,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.divider,
   },
 });

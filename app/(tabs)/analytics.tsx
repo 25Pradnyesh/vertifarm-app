@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { Card } from '../../components/ui/Card';
@@ -9,8 +9,6 @@ import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 
-const { width } = Dimensions.get('window');
-
 const METRIC_TABS = [
   { id: 'temperature', label: 'Temperature', color: colors.metrics.temperature },
   { id: 'humidity', label: 'Humidity', color: colors.metrics.humidity },
@@ -19,9 +17,14 @@ const METRIC_TABS = [
   { id: 'tds', label: 'TDS', color: colors.metrics.tds },
 ];
 
-const TIME_OPTIONS = ['Last 24 Hours', 'Last 7 Days', 'Last 30 Days'];
+const TIME_OPTIONS = [
+  { value: 'Last 24 Hours', label: '24H' },
+  { value: 'Last 7 Days', label: '7D' },
+  { value: 'Last 30 Days', label: '30D' },
+];
 
 export default function AnalyticsScreen() {
+  const { width } = useWindowDimensions();
   const [selectedMetric, setSelectedMetric] = useState('temperature');
   const [timeFilter, setTimeFilter] = useState('Last 24 Hours');
   const [showTimeDropdown, setShowTimeDropdown] = useState(false);
@@ -65,21 +68,22 @@ export default function AnalyticsScreen() {
     },
   ];
 
+  const selectedSeries = seriesData.find((series) => series.id === selectedMetric);
+
   return (
-    <ScreenContainer scroll={true} padding={true}>
-      {/* Header */}
+    <ScreenContainer scroll={true} padding={true} tabBarInset>
       <View style={styles.header}>
-        <Text style={styles.title}>Analytics</Text>
+        <Text accessibilityRole="header" style={styles.title}>Analytics</Text>
         <TouchableOpacity style={styles.filterButton}>
-          <Ionicons name="options-outline" size={24} color={colors.textPrimary} />
+          <Ionicons name="options-outline" size={spacing.iconSizeSmall} color={colors.primary} />
         </TouchableOpacity>
       </View>
 
-      {/* Horizontal Metric Selector Pills */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.metricsPillsContainer}
+        style={styles.metricsPicker}
       >
         {METRIC_TABS.map((item) => {
           const isActive = selectedMetric === item.id;
@@ -89,13 +93,10 @@ export default function AnalyticsScreen() {
               style={[styles.metricPill, isActive && styles.metricPillActive]}
               onPress={() => setSelectedMetric(item.id)}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isActive }}
             >
-              <Text
-                style={[
-                  styles.metricPillText,
-                  isActive && styles.metricPillTextActive,
-                ]}
-              >
+              <Text style={[styles.metricPillText, isActive && styles.selectedText]}>
                 {item.label}
               </Text>
             </TouchableOpacity>
@@ -103,69 +104,71 @@ export default function AnalyticsScreen() {
         })}
       </ScrollView>
 
-      {/* Time Range Selector Dropdown */}
-      <View style={styles.dropdownContainer}>
-        <TouchableOpacity
-          style={styles.timeDropdownButton}
-          onPress={() => setShowTimeDropdown(!showTimeDropdown)}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.timeDropdownText}>{timeFilter}</Text>
-          <Ionicons
-            name={showTimeDropdown ? 'chevron-up' : 'chevron-down'}
-            size={16}
-            color={colors.textSecondary}
-          />
-        </TouchableOpacity>
+      <Card style={styles.chartCard}>
+        <View style={styles.chartHeader}>
+          <Text accessibilityRole="header" style={styles.sectionTitle}>Metric Trends</Text>
+          <TouchableOpacity
+            style={styles.timeDropdownButton}
+            onPress={() => setShowTimeDropdown(!showTimeDropdown)}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showTimeDropdown }}
+          >
+            <Text style={styles.timeDropdownText}>{timeFilter}</Text>
+            <Ionicons
+              name={showTimeDropdown ? 'chevron-up' : 'chevron-down'}
+              size={spacing.lg}
+              color={colors.textMuted}
+            />
+          </TouchableOpacity>
+        </View>
 
         {showTimeDropdown && (
-          <Card variant="elevated" padding="small" style={styles.timeDropdownMenu}>
-            {TIME_OPTIONS.map((opt) => (
-              <TouchableOpacity
-                key={opt}
-                style={[
-                  styles.timeDropdownItem,
-                  timeFilter === opt && styles.timeDropdownItemActive,
-                ]}
-                onPress={() => {
-                  setTimeFilter(opt);
-                  setShowTimeDropdown(false);
-                }}
-              >
-                <Text
-                  style={[
-                    styles.timeDropdownItemText,
-                    timeFilter === opt && styles.timeDropdownItemTextActive,
-                  ]}
+          <View style={styles.rangeTrack}>
+            {TIME_OPTIONS.map(({ value, label }) => {
+              const isActive = timeFilter === value;
+              return (
+                <TouchableOpacity
+                  key={value}
+                  style={[styles.rangePill, isActive && styles.rangePillActive]}
+                  onPress={() => {
+                    setTimeFilter(value);
+                    setShowTimeDropdown(false);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={value}
+                  accessibilityState={{ selected: isActive }}
                 >
-                  {opt}
-                </Text>
-                {timeFilter === opt && (
-                  <Ionicons name="checkmark" size={16} color={colors.primary} />
-                )}
-              </TouchableOpacity>
-            ))}
-          </Card>
+                  <Text style={[styles.timeDropdownText, isActive && styles.selectedText]}>
+                    {label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         )}
-      </View>
 
-      {/* Multi-Line Trend Chart Card */}
-      <Card variant="default" padding="medium" style={styles.chartCard}>
+        {selectedSeries && (
+          <View style={styles.chartSummary}>
+            <Text style={styles.largeValue}>{selectedSeries.data.at(-1)}</Text>
+            <Text style={styles.summaryCaption}>{selectedSeries.name} · Latest normalized value</Text>
+          </View>
+        )}
+
         <MultiMetricChart
           series={seriesData}
           timestamps={['00:00', '06:00', '12:00', '18:00', '24:00']}
           height={230}
-          width={width - spacing.screenPadding * 2 - spacing.md * 2}
+          width={width - 2 * (spacing.screenPadding + spacing.cardPadding)}
         />
       </Card>
 
-      {/* Bottom Insight Card */}
-      <Card variant="default" padding="medium" style={styles.insightCard}>
+      <Card style={styles.insightCard}>
         <View style={styles.insightIconCircle}>
-          <Ionicons name="sunny" size={24} color={colors.leafGreen} />
+          <Ionicons name="sunny" size={spacing.iconSize} color={colors.primary} />
         </View>
         <View style={styles.insightTextGroup}>
-          <Text style={styles.insightTitle}>Insight</Text>
+          <Text accessibilityRole="header" style={styles.sectionTitle}>Insight</Text>
           <Text style={styles.insightDescription}>
             Temperature and humidity have been stable today.
           </Text>
@@ -181,127 +184,128 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: spacing.sm,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.xl,
   },
   title: {
     fontSize: typography.fontSize.screenTitle,
     fontWeight: typography.fontWeight.bold,
-    color: colors.textPrimary,
+    color: colors.primary,
+    letterSpacing: typography.letterSpacing.tight,
   },
   filterButton: {
-    padding: spacing.xs,
+    width: spacing.iconButton,
+    height: spacing.iconButton,
+    borderRadius: radii.iconButton,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  metricsPicker: {
+    marginBottom: spacing.lg,
   },
   metricsPillsContainer: {
     flexDirection: 'row',
     gap: spacing.sm,
-    paddingBottom: spacing.sm,
-    marginBottom: spacing.sm,
   },
   metricPill: {
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    minHeight: spacing.iconButton,
+    justifyContent: 'center',
     borderRadius: radii.pill,
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   metricPillActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: colors.lime,
   },
   metricPillText: {
-    fontSize: 13,
+    fontSize: typography.fontSize.label,
     fontWeight: typography.fontWeight.medium,
     color: colors.textSecondary,
   },
-  metricPillTextActive: {
-    color: colors.textInverse,
+  selectedText: {
+    color: colors.onLime,
     fontWeight: typography.fontWeight.semibold,
   },
-  dropdownContainer: {
-    position: 'relative',
-    zIndex: 10,
-    marginBottom: spacing.md,
+  chartCard: {
+    gap: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  chartHeader: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  sectionTitle: {
+    fontSize: typography.fontSize.sectionTitle,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.primary,
   },
   timeDropdownButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.surface,
+    backgroundColor: colors.backgroundSecondary,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
+    minHeight: spacing.iconButton,
     borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignSelf: 'flex-start',
     gap: spacing.xs,
   },
   timeDropdownText: {
-    fontSize: 13,
-    color: colors.textSecondary,
+    fontSize: typography.fontSize.label,
+    color: colors.textMuted,
     fontWeight: typography.fontWeight.medium,
   },
-  timeDropdownMenu: {
-    position: 'absolute',
-    top: 36,
-    left: 0,
-    width: 170,
-    zIndex: 20,
-    borderRadius: radii.card,
-  },
-  timeDropdownItem: {
+  rangeTrack: {
     flexDirection: 'row',
+    padding: spacing.xs,
+    borderRadius: radii.pill,
+    backgroundColor: colors.backgroundSecondary,
+  },
+  rangePill: {
+    flex: 1,
+    minHeight: spacing.iconButton,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.sm,
+    justifyContent: 'center',
+    borderRadius: radii.pill,
   },
-  timeDropdownItemActive: {
-    backgroundColor: colors.primaryMuted,
+  rangePillActive: {
+    backgroundColor: colors.lime,
   },
-  timeDropdownItemText: {
-    fontSize: 13,
-    color: colors.textPrimary,
+  chartSummary: {
+    gap: spacing.xs,
   },
-  timeDropdownItemTextActive: {
+  largeValue: {
+    fontSize: typography.fontSize.display,
     fontWeight: typography.fontWeight.bold,
+    fontVariant: ['tabular-nums'],
+    letterSpacing: typography.letterSpacing.display,
     color: colors.primary,
   },
-  chartCard: {
-    marginBottom: spacing.lg,
-    alignItems: 'center',
-    paddingVertical: spacing.lg,
+  summaryCaption: {
+    fontSize: typography.fontSize.caption,
+    color: colors.textMuted,
   },
   insightCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.xxl,
-    borderRadius: radii.card,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
+    gap: spacing.md,
   },
   insightIconCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.leafGreenLight,
+    width: spacing.massive,
+    height: spacing.massive,
+    borderRadius: radii.pill,
+    backgroundColor: colors.limeSoft,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: spacing.md,
   },
   insightTextGroup: {
     flex: 1,
-  },
-  insightTitle: {
-    fontSize: 16,
-    fontWeight: typography.fontWeight.bold,
-    color: colors.textPrimary,
-    marginBottom: 2,
+    gap: spacing.xs,
   },
   insightDescription: {
-    fontSize: 13,
+    fontSize: typography.fontSize.body,
     color: colors.textSecondary,
-    lineHeight: 18,
+    lineHeight: typography.fontSize.body * typography.lineHeight.normal,
   },
 });

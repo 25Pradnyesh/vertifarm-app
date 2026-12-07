@@ -16,7 +16,7 @@ import { radii } from '../../constants/radii';
 interface ButtonProps {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost';
+  variant?: 'primary' | 'dark' | 'secondary' | 'outline' | 'ghost';
   size?: 'small' | 'medium' | 'large';
   disabled?: boolean;
   loading?: boolean;
@@ -37,6 +37,7 @@ export function Button({
   const buttonStyles: StyleProp<ViewStyle> = [
     styles.base,
     variant === 'primary' && styles.primary,
+    variant === 'dark' && styles.dark,
     variant === 'secondary' && styles.secondary,
     variant === 'outline' && styles.outline,
     variant === 'ghost' && styles.ghost,
@@ -51,6 +52,7 @@ export function Button({
   const textStyles: StyleProp<TextStyle> = [
     styles.text,
     variant === 'primary' && styles.primaryText,
+    variant === 'dark' && styles.darkText,
     variant === 'secondary' && styles.secondaryText,
     variant === 'outline' && styles.outlineText,
     variant === 'ghost' && styles.ghostText,
@@ -68,7 +70,7 @@ export function Button({
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'primary' ? colors.textInverse : colors.primary} />
+        <ActivityIndicator color={variant === 'dark' ? colors.textInverse : colors.primary} />
       ) : (
         <Text style={textStyles}>{title}</Text>
       )}
@@ -84,15 +86,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   primary: {
+    backgroundColor: colors.lime,
+  },
+  dark: {
     backgroundColor: colors.primary,
   },
   secondary: {
-    backgroundColor: colors.backgroundSecondary,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   outline: {
     backgroundColor: 'transparent',
     borderWidth: 1.5,
-    borderColor: colors.primary,
+    borderColor: colors.borderDark,
   },
   ghost: {
     backgroundColor: 'transparent',
@@ -100,33 +107,40 @@ const styles = StyleSheet.create({
   small: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
+    minHeight: 36,
   },
   medium: {
     paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.md + 2,
+    minHeight: 48,
   },
   large: {
     paddingHorizontal: spacing.xxl,
-    paddingVertical: spacing.lg,
+    paddingVertical: spacing.lg + 2,
+    minHeight: 56,
   },
   fullWidth: {
     width: '100%',
   },
   disabled: {
-    opacity: 0.5,
+    opacity: 0.45,
   },
   text: {
     fontSize: typography.fontSize.button,
     fontWeight: typography.fontWeight.semibold,
+    letterSpacing: -0.1,
   },
   primaryText: {
+    color: colors.onLime,
+  },
+  darkText: {
     color: colors.textInverse,
   },
   secondaryText: {
     color: colors.textPrimary,
   },
   outlineText: {
-    color: colors.primary,
+    color: colors.textPrimary,
   },
   ghostText: {
     color: colors.primary,

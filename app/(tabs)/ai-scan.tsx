@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image, ImageBackground } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { Card } from '../../components/ui/Card';
+import { IconButton } from '../../components/ui/IconButton';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
@@ -20,44 +21,81 @@ export default function AIScanScreen() {
   }, []);
 
   return (
-    <ScreenContainer scroll={true} padding={true}>
+    <ScreenContainer scroll={true} padding={true} tabBarInset>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.title}>AI Plant Health</Text>
-        <TouchableOpacity
-          style={styles.scanIconButton}
-          onPress={() => router.push('/ai/camera')}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Ionicons name="scan-outline" size={24} color={colors.textPrimary} />
-        </TouchableOpacity>
+        <View>
+          <Text style={styles.eyebrow}>AI plant health</Text>
+          <Text style={styles.title}>Leaf scanner</Text>
+        </View>
+        <IconButton
+          icon="time-outline"
+          onPress={() => router.push('/history')}
+          accessibilityLabel="Scan history"
+        />
       </View>
 
-      {/* Top Automated Monitoring Banner Card */}
+      {/* Scanner hero (MOSS camera reference) */}
       <TouchableOpacity
         onPress={() => router.push('/ai/camera')}
-        activeOpacity={0.85}
+        activeOpacity={0.9}
+        accessibilityRole="button"
+        accessibilityLabel="Start a leaf scan"
+        accessibilityHint="Opens the camera to check a leaf for disease"
       >
-        <Card variant="default" padding="medium" style={styles.monitoringCard}>
-          <View style={styles.monitoringRow}>
-            <View style={styles.leafIconCircle}>
-              <Ionicons name="leaf" size={24} color={colors.leafGreen} />
+        <ImageBackground
+          source={{ uri: 'https://images.unsplash.com/photo-1530836369250-ef72a3f5cda8?w=900' }}
+          style={styles.hero}
+          imageStyle={styles.heroImage}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        >
+          <View style={styles.heroScrim} />
+          <View style={styles.frame}>
+            <View style={[styles.corner, styles.cornerTL]} />
+            <View style={[styles.corner, styles.cornerTR]} />
+            <View style={[styles.corner, styles.cornerBL]} />
+            <View style={[styles.corner, styles.cornerBR]} />
+            <View style={styles.scanLine} />
+          </View>
+          <View style={styles.heroFooter}>
+            <View style={styles.heroTextGroup}>
+              <Text style={styles.heroTitle}>Scan a leaf</Text>
+              <Text style={styles.heroSubtitle}>Keep the leaf inside the frame</Text>
             </View>
-            <View style={styles.monitoringTextGroup}>
-              <Text style={styles.monitoringTitle}>Automatic Plant Monitoring</Text>
-              <Text style={styles.monitoringSubtitle}>
-                Images are captured automatically and analyzed for plant health.
-              </Text>
+            <View style={styles.captureOuter}>
+              <View style={styles.captureInner}>
+                <Ionicons name="camera" size={22} color={colors.onLime} />
+              </View>
             </View>
           </View>
-        </Card>
+        </ImageBackground>
       </TouchableOpacity>
+
+      {/* Automatic monitoring note */}
+      <Card variant="default" padding="medium" style={styles.monitoringCard}>
+        <View style={styles.monitoringRow}>
+          <View style={styles.leafIconCircle}>
+            <Ionicons name="leaf" size={20} color={colors.primary} />
+          </View>
+          <View style={styles.monitoringTextGroup}>
+            <Text style={styles.monitoringTitle}>Automatic plant monitoring</Text>
+            <Text style={styles.monitoringSubtitle}>
+              Images are captured automatically and analyzed for plant health.
+            </Text>
+          </View>
+        </View>
+      </Card>
 
       {/* Recent Scans Section Header */}
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Recent Scans</Text>
-        <TouchableOpacity onPress={() => router.push('/history')}>
-          <Text style={styles.viewAllText}>View All &gt;</Text>
+        <Text style={styles.sectionTitle}>Recent scans</Text>
+        <TouchableOpacity
+          onPress={() => router.push('/history')}
+          accessibilityRole="button"
+          accessibilityLabel="View all scans"
+        >
+          <Text style={styles.viewAllText}>View all</Text>
         </TouchableOpacity>
       </View>
 
@@ -68,8 +106,10 @@ export default function AIScanScreen() {
             key={scan.id}
             onPress={() => router.push({ pathname: '/ai/result', params: { id: scan.id } })}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`${scan.diseaseName}, ${scan.plantType}, ${scan.confidence}% match`}
           >
-            <Card variant="default" padding="medium" style={styles.scanCard}>
+            <Card variant="default" padding="small" style={styles.scanCard}>
               <View style={styles.scanRow}>
                 {/* Plant Thumbnail */}
                 {scan.imageUrl ? (
@@ -80,21 +120,24 @@ export default function AIScanScreen() {
                   />
                 ) : (
                   <View style={[styles.scanThumbnail, styles.thumbPlaceholder]}>
-                    <Ionicons name="leaf-outline" size={22} color={colors.leafGreen} />
+                    <Ionicons name="leaf-outline" size={22} color={colors.primary} />
                   </View>
                 )}
 
                 {/* Scan Info */}
                 <View style={styles.scanInfo}>
-                  <Text style={styles.diseaseName}>{scan.diseaseName}</Text>
-                  <Text style={styles.plantType}>{scan.plantType}</Text>
-                  <Text style={styles.scanTimestamp}>{scan.timestamp}</Text>
+                  <Text style={styles.diseaseName} numberOfLines={1}>
+                    {scan.diseaseName}
+                  </Text>
+                  <Text style={styles.plantType} numberOfLines={1}>
+                    {scan.plantType} · {scan.timestamp}
+                  </Text>
+                  <View style={styles.confidencePill}>
+                    <Text style={styles.confidenceText}>{scan.confidence}% match</Text>
+                  </View>
                 </View>
 
-                {/* Confidence Badge */}
-                <View style={styles.confidencePill}>
-                  <Text style={styles.confidenceText}>{scan.confidence}%</Text>
-                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
               </View>
             </Card>
           </TouchableOpacity>
@@ -104,12 +147,9 @@ export default function AIScanScreen() {
   );
 }
 
+const CORNER = 28;
+
 const styles = StyleSheet.create({
-  thumbPlaceholder: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.leafGreenLight,
-  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -117,29 +157,121 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     marginBottom: spacing.lg,
   },
+  eyebrow: {
+    fontSize: typography.fontSize.eyebrow,
+    fontWeight: typography.fontWeight.semibold,
+    letterSpacing: typography.letterSpacing.wide,
+    textTransform: 'uppercase',
+    color: colors.textMuted,
+    marginBottom: 2,
+  },
   title: {
     fontSize: typography.fontSize.screenTitle,
     fontWeight: typography.fontWeight.bold,
+    letterSpacing: typography.letterSpacing.tight,
     color: colors.textPrimary,
   },
-  scanIconButton: {
-    padding: spacing.xs,
+  hero: {
+    height: 380,
+    borderRadius: radii.sheet,
+    overflow: 'hidden',
+    backgroundColor: colors.ink,
+    padding: spacing.lg,
+    justifyContent: 'flex-end',
+    marginBottom: spacing.lg,
+  },
+  heroImage: {
+    borderRadius: radii.sheet,
+  },
+  heroScrim: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: colors.scrim,
+  },
+  frame: {
+    position: 'absolute',
+    top: spacing.huge,
+    left: spacing.huge + spacing.sm,
+    right: spacing.huge + spacing.sm,
+    bottom: 120,
+    justifyContent: 'center',
+  },
+  corner: {
+    position: 'absolute',
+    width: CORNER,
+    height: CORNER,
+    borderColor: colors.lime,
+  },
+  cornerTL: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: radii.xl },
+  cornerTR: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: radii.xl },
+  cornerBL: {
+    bottom: 0,
+    left: 0,
+    borderBottomWidth: 3,
+    borderLeftWidth: 3,
+    borderBottomLeftRadius: radii.xl,
+  },
+  cornerBR: {
+    bottom: 0,
+    right: 0,
+    borderBottomWidth: 3,
+    borderRightWidth: 3,
+    borderBottomRightRadius: radii.xl,
+  },
+  scanLine: {
+    height: 2,
+    marginHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.lime,
+    opacity: 0.8,
+  },
+  heroFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  heroTextGroup: {
+    flex: 1,
+  },
+  heroTitle: {
+    fontSize: typography.fontSize.sectionTitle + 3,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.textInverse,
+  },
+  heroSubtitle: {
+    fontSize: typography.fontSize.caption,
+    color: colors.textInverse,
+    opacity: 0.8,
+    marginTop: 2,
+  },
+  captureOuter: {
+    width: 68,
+    height: 68,
+    borderRadius: radii.pill,
+    borderWidth: 3,
+    borderColor: colors.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  captureInner: {
+    width: 54,
+    height: 54,
+    borderRadius: radii.pill,
+    backgroundColor: colors.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   monitoringCard: {
-    borderRadius: radii.card,
-    marginBottom: spacing.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
+    marginBottom: spacing.sectionGap,
   },
   monitoringRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   leafIconCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#E8F5E9',
+    width: spacing.iconButton,
+    height: spacing.iconButton,
+    borderRadius: radii.pill,
+    backgroundColor: colors.limeSoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.md,
@@ -148,30 +280,30 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   monitoringTitle: {
-    fontSize: 15,
-    fontWeight: typography.fontWeight.bold,
+    fontSize: typography.fontSize.body,
+    fontWeight: typography.fontWeight.semibold,
     color: colors.textPrimary,
     marginBottom: 2,
   },
   monitoringSubtitle: {
-    fontSize: 12,
+    fontSize: typography.fontSize.caption,
     color: colors.textSecondary,
-    lineHeight: 16,
+    lineHeight: typography.fontSize.caption * typography.lineHeight.normal,
   },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'baseline',
     marginBottom: spacing.md,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: typography.fontWeight.bold,
+    fontSize: typography.fontSize.sectionTitle,
+    fontWeight: typography.fontWeight.semibold,
     color: colors.textPrimary,
   },
   viewAllText: {
-    fontSize: 13,
-    color: colors.leafGreen,
+    fontSize: typography.fontSize.label,
+    color: colors.primaryLight,
     fontWeight: typography.fontWeight.semibold,
   },
   scansList: {
@@ -179,46 +311,49 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxl,
   },
   scanCard: {
-    borderRadius: radii.card,
+    paddingRight: spacing.lg,
   },
   scanRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   scanThumbnail: {
-    width: 54,
-    height: 54,
-    borderRadius: radii.md,
+    width: 76,
+    height: 76,
+    borderRadius: radii.lg,
     backgroundColor: colors.backgroundSecondary,
     marginRight: spacing.md,
   },
+  thumbPlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.limeSoft,
+  },
   scanInfo: {
     flex: 1,
+    gap: 3,
   },
   diseaseName: {
-    fontSize: 15,
+    fontSize: typography.fontSize.bodyLarge,
     fontWeight: typography.fontWeight.semibold,
     color: colors.textPrimary,
-    marginBottom: 2,
   },
   plantType: {
-    fontSize: 12,
+    fontSize: typography.fontSize.caption,
     color: colors.textSecondary,
-    marginBottom: 2,
-  },
-  scanTimestamp: {
-    fontSize: 11,
-    color: colors.textMuted,
   },
   confidencePill: {
-    backgroundColor: '#E8F5E9',
-    paddingHorizontal: spacing.md,
-    paddingVertical: 5,
+    alignSelf: 'flex-start',
+    backgroundColor: colors.lime,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 3,
     borderRadius: radii.pill,
+    marginTop: 2,
   },
   confidenceText: {
-    fontSize: 13,
+    fontSize: typography.fontSize.small,
     fontWeight: typography.fontWeight.bold,
-    color: '#2E7D32',
+    color: colors.onLime,
+    fontVariant: ['tabular-nums'],
   },
 });

@@ -15,16 +15,19 @@ export const spacing = {
   massive: 48,
 
   // Semantic aliases for common use cases
-  cardPadding: 16,
+  cardPadding: 18,
   cardGap: 12,
   screenPadding: 20,
-  sectionGap: 24,
+  sectionGap: 28,
   listItemGap: 12,
   buttonPadding: 16,
-  inputPadding: 14,
+  inputPadding: 16,
   iconSize: 24,
   iconSizeLarge: 32,
   iconSizeSmall: 20,
+  iconButton: 44, // Round header icon buttons (min touch target)
+  tabBarHeight: 64,
+  tabBarClearance: 112, // Bottom scroll padding so content clears the floating tab bar
 };
 
 export type Spacing = typeof spacing;

@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
+import { IconButton } from '../../components/ui/IconButton';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
@@ -33,12 +34,12 @@ export default function AlertsScreen() {
 
   const getAlertIcon = (alert: AlertItem) => {
     if (alert.severity === 'critical') {
-      return <Ionicons name="warning" size={20} color={colors.status.critical.primary} />;
+      return <Ionicons name="warning" size={spacing.iconSizeSmall} color={colors.status.critical.primary} />;
     }
     if (alert.severity === 'warning') {
-      return <Ionicons name="warning-outline" size={20} color={colors.status.warning.primary} />;
+      return <Ionicons name="warning-outline" size={spacing.iconSizeSmall} color={colors.status.warning.primary} />;
     }
-    return <Ionicons name="checkmark-circle" size={20} color={colors.status.healthy.primary} />;
+    return <Ionicons name="checkmark-circle" size={spacing.iconSizeSmall} color={colors.status.healthy.primary} />;
   };
 
   const getAlertIconBg = (alert: AlertItem) => {
@@ -52,17 +53,25 @@ export default function AlertsScreen() {
   };
 
   return (
-    <ScreenContainer scroll={true} padding={true}>
+    <ScreenContainer scroll={true} padding={true} tabBarInset>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.title}>Alerts</Text>
-        <TouchableOpacity style={styles.inboxButton} onPress={() => router.push('/history')}>
-          <Ionicons name="archive-outline" size={22} color={colors.textPrimary} />
-        </TouchableOpacity>
+        <Text style={styles.title} accessibilityRole="header">Alerts</Text>
+        <IconButton
+          icon="archive-outline"
+          onPress={() => router.push('/history')}
+          accessibilityLabel="Alert history"
+          variant="light"
+        />
       </View>
 
       {/* Filter Chips */}
-      <View style={styles.filterRow}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterRow}
+        style={styles.filterScroll}
+      >
         {(['all', 'critical', 'warning', 'info'] as const).map((type) => {
           const isActive = filter === type;
           const label = type.charAt(0).toUpperCase() + type.slice(1);
@@ -87,71 +96,81 @@ export default function AlertsScreen() {
             </TouchableOpacity>
           );
         })}
-      </View>
+      </ScrollView>
 
       {/* Alerts List */}
       <View style={styles.alertsList}>
         {alerts.map((item) => (
-          <TouchableOpacity
+          <Card
             key={item.id}
-            onPress={() => router.push(`/alerts/${item.id}` as any)}
-            activeOpacity={0.7}
+            variant="default"
+            padding="medium"
+            onPress={() => router.push(`/alerts/${item.id}` as Href)}
+            accessibilityLabel={item.title}
+            style={[styles.alertCard, item.isResolved && styles.alertCardResolved]}
           >
-            <Card
-              variant="default"
-              padding="medium"
-              style={[styles.alertCard, item.isResolved && styles.alertCardResolved]}
-            >
-              <View style={styles.alertRow}>
-                <View
-                  style={[
-                    styles.iconCircle,
-                    { backgroundColor: getAlertIconBg(item) },
-                  ]}
-                >
-                  {getAlertIcon(item)}
+            <View style={styles.alertRow}>
+              <View
+                style={[
+                  styles.iconDisc,
+                  { backgroundColor: getAlertIconBg(item) },
+                ]}
+              >
+                {getAlertIcon(item)}
+              </View>
+
+              <View style={styles.alertContent}>
+                <View style={styles.titleRow}>
+                  <Text style={styles.alertTitle} numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                  <Text style={styles.timestamp}>{item.timestamp}</Text>
                 </View>
 
-                <View style={styles.alertContent}>
-                  <View style={styles.titleRow}>
-                    <Text style={styles.alertTitle} numberOfLines={1}>
-                      {item.title}
-                    </Text>
-                    <Text style={styles.timestamp}>{item.timestamp}</Text>
-                  </View>
+                <Text style={styles.alertDescription} numberOfLines={1}>
+                  {item.description}
+                </Text>
 
-                  <Text style={styles.alertDescription} numberOfLines={1}>
-                    {item.description}
+                <View style={styles.metaRow}>
+                  <Badge
+                    status={item.severity}
+                    label={item.severity.toUpperCase()}
+                    size="small"
+                    variant="subtle"
+                  />
+                  {item.isResolved ? (
+                    <Badge status="healthy" label="RESOLVED" size="small" variant="subtle" />
+                  ) : (
+                    <Badge status="warning" label="ACTIVE" size="small" variant="subtle" />
+                  )}
+                  <Text style={styles.metricValMeta}>
+                    {item.currentValue} (Limit: {item.thresholdValue})
                   </Text>
-
-                  <View style={styles.metaRow}>
-                    <Badge
-                      status={item.severity}
-                      label={item.severity.toUpperCase()}
-                      size="small"
-                      variant="subtle"
-                    />
-                    {item.isResolved ? (
-                      <Badge status="healthy" label="RESOLVED" size="small" variant="solid" />
-                    ) : (
-                      <Badge status="warning" label="ACTIVE" size="small" variant="solid" />
-                    )}
-                    <Text style={styles.metricValMeta}>
-                      {item.currentValue} (Limit: {item.thresholdValue})
-                    </Text>
-                  </View>
                 </View>
               </View>
-            </Card>
-          </TouchableOpacity>
+
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color={colors.textMuted}
+                style={styles.chevron}
+              />
+            </View>
+          </Card>
         ))}
 
         {alerts.length === 0 && (
-          <View style={styles.emptyContainer}>
-            <Ionicons name="checkmark-done-circle-outline" size={56} color={colors.leafGreen} />
-            <Text style={styles.emptyTitle}>No Alerts</Text>
-            <Text style={styles.emptySubtitle}>All parameters in this category are operating within threshold.</Text>
-          </View>
+          <Card variant="default" padding="large" style={styles.emptyCard}>
+            <View style={styles.emptyContainer}>
+              <View style={styles.emptyIconDisc}>
+                <Ionicons name="checkmark-done-circle-outline" size={spacing.iconSizeLarge} color={colors.primary} />
+              </View>
+              <Text style={styles.emptyTitle}>No Alerts</Text>
+              <Text style={styles.emptySubtitle}>
+                All parameters in this category are operating within threshold.
+              </Text>
+            </View>
+          </Card>
         )}
       </View>
     </ScreenContainer>
@@ -169,23 +188,24 @@ const styles = StyleSheet.create({
   title: {
     fontSize: typography.fontSize.screenTitle,
     fontWeight: typography.fontWeight.bold,
+    letterSpacing: typography.letterSpacing.tight,
     color: colors.textPrimary,
   },
-  inboxButton: {
-    padding: spacing.xs,
+  filterScroll: {
+    marginBottom: spacing.lg,
+    flexGrow: 0,
   },
   filterRow: {
     flexDirection: 'row',
     gap: spacing.sm,
-    marginBottom: spacing.lg,
   },
   filterChip: {
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
-    borderRadius: radii.pill,
+    borderRadius: radii.chip,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.borderDark,
+    borderColor: colors.border,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
@@ -195,7 +215,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   filterChipText: {
-    fontSize: 13,
+    fontSize: typography.fontSize.label,
     fontWeight: typography.fontWeight.medium,
     color: colors.textSecondary,
   },
@@ -204,36 +224,22 @@ const styles = StyleSheet.create({
     fontWeight: typography.fontWeight.semibold,
   },
   alertsList: {
-    gap: spacing.md,
-    paddingBottom: spacing.xxl,
+    gap: spacing.listItemGap,
   },
   alertCard: {
     borderRadius: radii.card,
   },
   alertCardResolved: {
     opacity: 0.7,
-    backgroundColor: colors.surfaceSubtle,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    marginTop: 6,
-    flexWrap: 'wrap',
-  },
-  metricValMeta: {
-    fontSize: 11,
-    color: colors.textMuted,
-    marginLeft: 4,
   },
   alertRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  iconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  iconDisc: {
+    width: spacing.massive,
+    height: spacing.massive,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.md,
@@ -245,38 +251,66 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 3,
+    marginBottom: spacing.xs,
   },
   alertTitle: {
-    fontSize: 15,
+    fontSize: typography.fontSize.bodyLarge,
     fontWeight: typography.fontWeight.semibold,
     color: colors.textPrimary,
     flex: 1,
     marginRight: spacing.sm,
   },
   timestamp: {
-    fontSize: 12,
+    fontSize: typography.fontSize.caption,
     color: colors.textMuted,
   },
   alertDescription: {
-    fontSize: 13,
+    fontSize: typography.fontSize.label,
     color: colors.textSecondary,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+    flexWrap: 'wrap',
+  },
+  metricValMeta: {
+    fontSize: typography.fontSize.small,
+    color: colors.textMuted,
+    marginLeft: spacing.xs,
+  },
+  chevron: {
+    marginLeft: spacing.sm,
+  },
+  emptyCard: {
+    marginTop: spacing.sm,
   },
   emptyContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: spacing.xxl * 2,
+    paddingVertical: spacing.xl,
     gap: spacing.sm,
   },
+  emptyIconDisc: {
+    width: spacing.massive + spacing.lg,
+    height: spacing.massive + spacing.lg,
+    borderRadius: radii.pill,
+    backgroundColor: colors.limeSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.xs,
+  },
   emptyTitle: {
-    fontSize: 18,
-    fontWeight: typography.fontWeight.bold,
+    fontSize: typography.fontSize.sectionTitle,
+    fontWeight: typography.fontWeight.semibold,
     color: colors.textPrimary,
   },
   emptySubtitle: {
-    fontSize: 13,
+    fontSize: typography.fontSize.body,
     color: colors.textSecondary,
     textAlign: 'center',
-    paddingHorizontal: spacing.xl,
+    lineHeight: typography.fontSize.body * typography.lineHeight.normal,
+    paddingHorizontal: spacing.md,
   },
 });

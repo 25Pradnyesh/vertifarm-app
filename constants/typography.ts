@@ -15,11 +15,11 @@ export const typography = {
   // Font Sizes
   fontSize: {
     // Titles
-    screenTitle: 26, // Large screen headers (Dashboard, Analytics)
-    largeMetric: 32, // Large sensor values (32.6°C)
-    metricValue: 22, // Sensor values in dashboard grid cards
-    cardTitle: 16, // Card/Section headers
-    sectionTitle: 20, // Section headers (WHAT'S HAPPENING?)
+    screenTitle: 30, // Large screen headers (Dashboard, Analytics)
+    largeMetric: 40, // Large sensor values (32.6°C)
+    metricValue: 26, // Sensor values in dashboard grid cards
+    cardTitle: 17, // Card/Section headers
+    sectionTitle: 19, // Section headers (WHAT'S HAPPENING?)
 
     // Body & Interface
     body: 14, // Standard body text
@@ -34,7 +34,9 @@ export const typography = {
 
     // Navigation
     tab: 11, // Bottom tab labels
-    navTitle: 17, // Navigation header titles
+    navTitle: 16, // Navigation header titles
+    display: 48, // Hero numbers (weather-style metric readouts)
+    eyebrow: 11, // Uppercase overline labels
   },
 
   // Font Weights
@@ -56,6 +58,7 @@ export const typography = {
   // Letter Spacing
   letterSpacing: {
     tight: -0.5,
+    display: -1,
     normal: 0,
     wide: 0.5,
   },

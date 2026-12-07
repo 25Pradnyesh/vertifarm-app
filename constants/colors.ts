@@ -1,28 +1,41 @@
 /**
  * VertiFarm Color System
- * Botanical SaaS aesthetic matching design-reference.png
+ * Moss redesign: stone canvas, white cards, forest ink, lime accent (UI INSPO)
  */
 
 export const colors = {
   // Brand / Botanical Primary
   primary: '#1B3B2B', // Deep forest green - main brand & primary actions
-  primaryLight: '#2D5A43',
+  primaryLight: '#2B5040',
   primaryDark: '#12281D',
-  primaryMuted: '#E8F3ED',
+  primaryMuted: '#E7EDE4',
   leafGreen: '#34A853', // Bright vibrant leaf icon accent
   leafGreenLight: '#E6F4EA',
 
+  // Lime / moss accent (MOSS + Agrotech references): CTAs, chips, active states
+  lime: '#D3E97A', // Capture button, primary CTA fill, match pill
+  limeDeep: '#B5CF52', // Pressed / border / progress on light surfaces
+  limeSoft: '#EEF5D2', // Tinted chip / selected row background
+  moss: '#88A33B', // Moss green for secondary data accents
+  onLime: '#1B3B2B', // Text and icons drawn on lime
+  // Dark imagery surfaces (camera, hero overlays)
+  ink: '#0F1A14',
+  scrim: 'rgba(15, 26, 20, 0.55)',
+  scrimLight: 'rgba(15, 26, 20, 0.28)',
+  glass: 'rgba(255, 255, 255, 0.16)',
+  glassBorder: 'rgba(255, 255, 255, 0.28)',
+
   // Backgrounds & Surfaces
-  background: '#F8F9F6', // Soft warm cream / off-white app background
-  backgroundSecondary: '#F1F3EE',
+  background: '#F3F2ED', // Warm stone app background
+  backgroundSecondary: '#ECEBE4',
   surface: '#FFFFFF', // Pure white card surfaces
-  surfaceSubtle: '#F9FAF7', // Extremely subtle green-tinted card surface
+  surfaceSubtle: '#F7F6F1', // Inset rows inside white cards
   surfaceElevated: '#FFFFFF',
 
   // Typography / Content
-  textPrimary: '#1A2E22', // Deep charcoal / near-black botanical
-  textSecondary: '#5C6B62', // Muted gray-green secondary
-  textMuted: '#647469', // Placeholder / caption (4.7:1 on background, WCAG AA)
+  textPrimary: '#17261D', // Deep charcoal / near-black botanical
+  textSecondary: '#56635A', // Muted gray-green secondary
+  textMuted: '#66705F', // Placeholder / caption (4.6:1 on background, WCAG AA)
   textInverse: '#FFFFFF', // White text on dark green surfaces
 
   // Status System (Never rely on color alone)
@@ -78,26 +91,26 @@ export const colors = {
   metricsSurface: {
     temperature: '#FEE2E2',
     humidity: '#E0F2FE',
-    soilMoisture: '#E0F2FE',
+    soilMoisture: '#E3F1E1',
     ph: '#F3E8FF',
     tds: '#CCFBF1',
     light: '#FEF3C7',
   },
 
   // Borders & Dividers
-  border: '#E6EAE5',
-  borderLight: '#F0F3EF',
-  borderDark: '#D0D8CF',
-  divider: '#EBEFE9',
+  border: '#E4E2DA',
+  borderLight: '#EEECE6',
+  borderDark: '#D3D0C5',
+  divider: '#ECEAE3',
 
   // Bottom Navigation
-  navBackground: '#FFFFFF',
-  navBorder: '#E6EAE5',
-  navActive: '#1B3B2B',
-  navInactive: '#647469',
+  navBackground: '#1B3B2B', // Floating dark pill tab bar,
+  navBorder: 'rgba(255, 255, 255, 0.08)',
+  navActive: '#D3E97A',
+  navInactive: 'rgba(255, 255, 255, 0.62)',
 
   // Shadows
-  shadowColor: '#000000',
+  shadowColor: '#1B2A20',
 };
 
 export type Colors = typeof colors;

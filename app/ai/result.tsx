@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   Image,
   ScrollView,
   Share,
@@ -16,6 +15,8 @@ import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { ScreenHeader } from '../../components/ui/ScreenHeader';
+import { IconButton } from '../../components/ui/IconButton';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
@@ -157,28 +158,13 @@ export default function AIScanResultScreen() {
 
   return (
     <ScreenContainer scroll={true} padding={true}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.title}>AI Diagnosis</Text>
-        <TouchableOpacity
-          style={styles.headerIcon}
-          onPress={handleShare}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          accessibilityRole="button"
-          accessibilityLabel="Share diagnosis"
-        >
-          <Ionicons name="share-outline" size={22} color={colors.textPrimary} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title="Identification"
+        onBack={() => router.back()}
+        right={
+          <IconButton icon="share-outline" onPress={handleShare} accessibilityLabel="Share diagnosis" />
+        }
+      />
 
       {/* Hero Leaf Photograph */}
       <View style={styles.imageCard}>
@@ -207,6 +193,11 @@ export default function AIScanResultScreen() {
               : (scan?.cropName || scan?.plantType || 'Crop')}
           </Text>
         </View>
+        {!isRejected && (
+          <View style={styles.matchPill}>
+            <Text style={styles.matchPillText}>{confidence.toFixed(0)}% match</Text>
+          </View>
+        )}
       </View>
 
       {/* Uncertainty or Rejection Warning Banner */}
@@ -440,8 +431,13 @@ export default function AIScanResultScreen() {
         </View>
 
         {recommendations.map((item, index) => (
-          <View key={`rec-${index}`} style={styles.recItem}>
-            <View style={styles.bulletDot} />
+          <View
+            key={`rec-${index}`}
+            style={[styles.recItem, index < recommendations.length - 1 && styles.recItemDivider]}
+          >
+            <View style={styles.bulletDot}>
+              <Ionicons name="checkmark" size={12} color={colors.onLime} />
+            </View>
             <Text style={styles.recText}>{item}</Text>
           </View>
         ))}
@@ -500,57 +496,53 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: typography.fontSize.body * typography.lineHeight.relaxed,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  backButton: {
-    padding: spacing.xs,
-  },
-  title: {
-    fontSize: typography.fontSize.navTitle,
-    fontWeight: typography.fontWeight.bold,
-    color: colors.textPrimary,
-  },
-  headerIcon: {
-    padding: spacing.xs,
-  },
   imageCard: {
     width: '100%',
-    height: 220,
-    borderRadius: radii.huge,
-    overflow: 'hidden',
-    backgroundColor: '#1E3A2B',
-    marginBottom: spacing.md,
+    height: 280,
+    marginBottom: spacing.xxl,
     position: 'relative',
   },
   leafPhoto: {
     width: '100%',
     height: '100%',
+    borderRadius: radii.sheet,
+    backgroundColor: colors.primary,
+  },
+  matchPill: {
+    position: 'absolute',
+    bottom: -16,
+    alignSelf: 'center',
+    backgroundColor: colors.lime,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.pill,
+    borderWidth: 3,
+    borderColor: colors.background,
+  },
+  matchPillText: {
+    fontSize: typography.fontSize.label,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.onLime,
+    fontVariant: ['tabular-nums'],
   },
   cropBadgeOverlay: {
     position: 'absolute',
     top: spacing.md,
     left: spacing.md,
-    backgroundColor: 'rgba(27, 59, 43, 0.85)',
+    backgroundColor: colors.scrim,
     paddingHorizontal: spacing.md,
-    paddingVertical: 4,
+    paddingVertical: spacing.xs + 1,
     borderRadius: radii.pill,
   },
   cropBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 12,
+    color: colors.textInverse,
+    fontSize: typography.fontSize.caption,
     fontWeight: typography.fontWeight.bold,
   },
   uncertaintyCard: {
     flexDirection: 'row',
     backgroundColor: colors.status.warning.background,
-    borderColor: colors.status.warning.border,
-    borderWidth: 1,
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
     padding: spacing.md,
     marginBottom: spacing.md,
     alignItems: 'flex-start',
@@ -563,22 +555,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   uncertaintyTitle: {
-    fontSize: 14,
+    fontSize: typography.fontSize.body,
     fontWeight: typography.fontWeight.bold,
     color: colors.status.warning.text,
     marginBottom: 2,
   },
   uncertaintyDescription: {
-    fontSize: 12,
+    fontSize: typography.fontSize.caption,
     color: colors.status.warning.text,
     lineHeight: 17,
   },
   rejectionCard: {
     flexDirection: 'row',
     backgroundColor: colors.status.warning.background,
-    borderColor: colors.status.warning.border,
-    borderWidth: 1.5,
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
     padding: spacing.md,
     marginBottom: spacing.md,
     alignItems: 'flex-start',
@@ -591,25 +581,23 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   rejectionTitle: {
-    fontSize: 15,
+    fontSize: typography.fontSize.bodyLarge,
     fontWeight: typography.fontWeight.bold,
     color: colors.status.warning.text,
-    marginBottom: 4,
+    marginBottom: spacing.xs,
   },
   rejectionDescription: {
-    fontSize: 13,
+    fontSize: typography.fontSize.label,
     color: colors.status.warning.text,
     lineHeight: 18,
   },
   rejectionNoticeText: {
-    fontSize: 12,
+    fontSize: typography.fontSize.caption,
     color: colors.textSecondary,
     lineHeight: 18,
     marginTop: spacing.sm,
-    fontStyle: 'italic',
   },
   diagnosisCard: {
-    borderRadius: radii.huge,
     marginBottom: spacing.md,
   },
   diagnosisHeaderRow: {
@@ -619,16 +607,17 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   sectionLabel: {
-    fontSize: 12,
+    fontSize: typography.fontSize.eyebrow,
     color: colors.textMuted,
-    fontWeight: typography.fontWeight.medium,
-    marginBottom: 4,
+    fontWeight: typography.fontWeight.semibold,
+    marginBottom: spacing.xs,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: typography.letterSpacing.wide,
   },
   diseaseTitle: {
-    fontSize: 24,
+    fontSize: typography.fontSize.metricValue + 2,
     fontWeight: typography.fontWeight.bold,
+    letterSpacing: typography.letterSpacing.tight,
     color: colors.textPrimary,
   },
   confidenceRow: {
@@ -638,36 +627,37 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   confidenceLabel: {
-    fontSize: 13,
+    fontSize: typography.fontSize.label,
     color: colors.textSecondary,
     fontWeight: typography.fontWeight.medium,
   },
   confidenceValue: {
-    fontSize: 22,
+    fontSize: typography.fontSize.metricValue,
+    fontVariant: ['tabular-nums'],
     fontWeight: typography.fontWeight.bold,
   },
   progressBarTrack: {
-    height: 8,
-    backgroundColor: '#E8F5E9',
-    borderRadius: 4,
+    height: 10,
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: radii.pill,
     overflow: 'hidden',
+    marginTop: spacing.xs,
   },
   progressBarFill: {
     height: '100%',
-    borderRadius: 4,
+    borderRadius: radii.pill,
   },
   predictionsCard: {
-    borderRadius: radii.huge,
     marginBottom: spacing.md,
   },
   predictionsSubtitle: {
-    fontSize: 12,
+    fontSize: typography.fontSize.caption,
     color: colors.textMuted,
-    marginBottom: spacing.md,
-    marginTop: -4,
+    marginBottom: spacing.lg,
+    marginTop: 2,
   },
   predictionsList: {
-    gap: spacing.sm,
+    gap: spacing.md,
   },
   predictionRow: {
     gap: 4,
@@ -678,7 +668,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   predictionCropText: {
-    fontSize: 13,
+    fontSize: typography.fontSize.label,
     fontWeight: typography.fontWeight.medium,
     color: colors.textPrimary,
   },
@@ -691,51 +681,56 @@ const styles = StyleSheet.create({
     fontWeight: typography.fontWeight.semibold,
   },
   predictionPercent: {
-    fontSize: 12,
+    fontSize: typography.fontSize.caption,
     fontWeight: typography.fontWeight.bold,
     color: colors.textSecondary,
+    fontVariant: ['tabular-nums'],
   },
   miniBarTrack: {
-    height: 5,
-    backgroundColor: colors.backgroundSecondary,
-    borderRadius: 3,
+    height: 6,
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: radii.pill,
     overflow: 'hidden',
   },
   miniBarFill: {
     height: '100%',
-    borderRadius: 3,
+    borderRadius: radii.pill,
   },
   recommendationsCard: {
-    borderRadius: radii.huge,
     marginBottom: spacing.xl,
   },
   recHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.sm,
     marginBottom: spacing.sm,
   },
   recHeading: {
-    fontSize: 15,
+    fontSize: typography.fontSize.cardTitle,
     fontWeight: typography.fontWeight.bold,
     color: colors.textPrimary,
   },
   recItem: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: spacing.sm,
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+  },
+  recItemDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
   },
   bulletDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.leafGreen,
-    marginTop: 6,
-    marginRight: spacing.sm,
+    width: 22,
+    height: 22,
+    borderRadius: radii.pill,
+    backgroundColor: colors.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.md,
   },
   recText: {
-    fontSize: 14,
-    color: colors.textSecondary,
+    fontSize: typography.fontSize.body,
+    color: colors.textPrimary,
     lineHeight: 20,
     flex: 1,
   },

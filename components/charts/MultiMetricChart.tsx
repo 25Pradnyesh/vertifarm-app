@@ -4,6 +4,7 @@ import Svg, { Path, Line, Circle, Text as SvgText } from 'react-native-svg';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
+import { radii } from '../../constants/radii';
 
 export interface MetricSeries {
   id: string;
@@ -51,9 +52,9 @@ export function MultiMetricChart({
                 y1={yPos}
                 x2={width - paddingRight}
                 y2={yPos}
-                stroke={colors.border}
+                stroke={colors.divider}
                 strokeWidth="1"
-                strokeDasharray="4, 4"
+                strokeLinecap="round"
               />
               <SvgText
                 x={paddingLeft - 8}
@@ -61,7 +62,7 @@ export function MultiMetricChart({
                 fontSize="10"
                 fill={colors.textMuted}
                 textAnchor="end"
-                fontWeight="500"
+                fontWeight={typography.fontWeight.regular}
               >
                 {val}
               </SvgText>
@@ -80,7 +81,7 @@ export function MultiMetricChart({
               fontSize="9"
               fill={colors.textMuted}
               textAnchor="middle"
-              fontWeight="500"
+              fontWeight={typography.fontWeight.regular}
             >
               {time}
             </SvgText>
@@ -112,17 +113,20 @@ export function MultiMetricChart({
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
-                {points.map((p, pIdx) => (
-                  <Circle
-                    key={`dot-${s.id}-${pIdx}`}
-                    cx={p.x}
-                    cy={p.y}
-                    r="3.5"
-                    fill={colors.surface}
-                    stroke={s.color}
-                    strokeWidth="2"
-                  />
-                ))}
+                {points.map((p, pIdx) => {
+                  const isLatest = pIdx === points.length - 1;
+                  return (
+                    <Circle
+                      key={`dot-${s.id}-${pIdx}`}
+                      cx={p.x}
+                      cy={p.y}
+                      r={isLatest ? 4 : 2}
+                      fill={isLatest ? colors.lime : colors.surface}
+                      stroke={isLatest ? colors.primary : s.color}
+                      strokeWidth="1.5"
+                    />
+                  );
+                })}
               </React.Fragment>
             );
           })}
@@ -157,16 +161,16 @@ const styles = StyleSheet.create({
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: spacing.xs,
   },
   legendDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: spacing.sm,
+    height: spacing.sm,
+    borderRadius: radii.pill,
   },
   legendLabel: {
-    fontSize: 12,
-    color: colors.textSecondary,
+    fontSize: typography.fontSize.caption,
+    color: colors.textMuted,
     fontWeight: typography.fontWeight.medium,
   },
 });

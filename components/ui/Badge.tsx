@@ -27,8 +27,6 @@ export function Badge({
     styles.base,
     variant === 'subtle' && {
       backgroundColor: statusConfig.background,
-      borderColor: statusConfig.border,
-      borderWidth: 1,
     },
     variant === 'solid' && {
       backgroundColor: statusConfig.primary,
@@ -47,6 +45,15 @@ export function Badge({
 
   return (
     <View style={badgeStyles}>
+      {variant !== 'solid' && (
+        <View
+          style={[
+            styles.dot,
+            size === 'medium' && styles.dotMedium,
+            { backgroundColor: statusConfig.primary },
+          ]}
+        />
+      )}
       <Text
         style={[
           styles.text,
@@ -65,16 +72,27 @@ const styles = StyleSheet.create({
   base: {
     borderRadius: radii.badge,
     alignSelf: 'flex-start',
+    flexDirection: 'row',
+    gap: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
   small: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
   medium: {
     paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingVertical: 6,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: radii.pill,
+  },
+  dotMedium: {
+    width: 7,
+    height: 7,
   },
   text: {
     fontWeight: typography.fontWeight.semibold,

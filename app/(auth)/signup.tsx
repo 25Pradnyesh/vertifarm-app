@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { Button } from '../../components/ui/Button';
+import { IconButton } from '../../components/ui/IconButton';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
@@ -55,22 +56,20 @@ export default function SignupScreen() {
 
   return (
     <ScreenContainer scroll={true} padding={true}>
-      {/* Back Button */}
-      <TouchableOpacity
-        style={styles.backButton}
-        onPress={() => router.back()}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-      >
-        <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
-      </TouchableOpacity>
+      {/* Header */}
+      <View style={styles.headerRow}>
+        <IconButton icon="arrow-back" onPress={() => router.back()} accessibilityLabel="Go back" />
+        <View style={styles.stepPill}>
+          <Text style={styles.stepText}>New account</Text>
+        </View>
+      </View>
 
-      {/* Logo */}
-      <View style={styles.logoContainer}>
-        <Ionicons name="leaf" size={48} color={colors.leafGreen} />
+      <View style={styles.logoDisc}>
+        <Ionicons name="leaf" size={26} color={colors.onLime} />
       </View>
 
       {/* Title */}
-      <Text style={styles.title}>Create Account</Text>
+      <Text style={styles.title}>Create your account</Text>
       <Text style={styles.subtitle}>Start monitoring your farm with VertiFarm</Text>
 
       {/* Error Message Box */}
@@ -168,7 +167,7 @@ export default function SignupScreen() {
       <View style={styles.loginContainer}>
         <Text style={styles.loginText}>Already have an account? </Text>
         <TouchableOpacity onPress={() => router.push('/(auth)/login')}>
-          <Text style={styles.loginLink}>Login</Text>
+          <Text style={styles.loginLink}>Log in</Text>
         </TouchableOpacity>
       </View>
     </ScreenContainer>
@@ -176,22 +175,43 @@ export default function SignupScreen() {
 }
 
 const styles = StyleSheet.create({
-  backButton: {
-    marginTop: spacing.md,
-    marginBottom: spacing.xl,
-  },
-  logoContainer: {
+  headerRow: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.md,
+    marginBottom: spacing.xxl,
+  },
+  stepPill: {
+    paddingHorizontal: spacing.lg,
+    height: 32,
+    justifyContent: 'center',
+    borderRadius: radii.pill,
+    backgroundColor: colors.limeSoft,
+  },
+  stepText: {
+    fontSize: typography.fontSize.caption,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.onLime,
+  },
+  logoDisc: {
+    width: 56,
+    height: 56,
+    borderRadius: radii.pill,
+    backgroundColor: colors.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: spacing.xl,
   },
   title: {
-    fontSize: 28,
+    fontSize: typography.fontSize.screenTitle,
     fontWeight: typography.fontWeight.bold,
+    letterSpacing: typography.letterSpacing.tight,
     color: colors.textPrimary,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.xs,
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: typography.fontSize.body,
     color: colors.textSecondary,
     marginBottom: spacing.xxl,
   },
@@ -199,21 +219,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.status.critical.background,
-    borderWidth: 1,
-    borderColor: colors.status.critical.border,
-    borderRadius: radii.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    borderRadius: radii.input,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     marginBottom: spacing.lg,
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   errorText: {
-    fontSize: 13,
+    fontSize: typography.fontSize.label,
     color: colors.status.critical.text,
     flex: 1,
   },
   inputContainer: {
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
   },
   inputWrapper: {
     flexDirection: 'row',
@@ -221,18 +239,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radii.input,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    minHeight: 56,
     borderWidth: 1,
-    borderColor: colors.borderLight,
+    borderColor: colors.border,
   },
   input: {
     flex: 1,
-    marginLeft: spacing.sm,
+    marginLeft: spacing.md,
+    paddingVertical: spacing.md,
     fontSize: typography.fontSize.input,
     color: colors.textPrimary,
   },
   buttonWrapper: {
-    marginTop: spacing.xl,
+    marginTop: spacing.lg,
   },
   loginContainer: {
     flexDirection: 'row',
@@ -242,12 +261,13 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xxl,
   },
   loginText: {
-    fontSize: 14,
+    fontSize: typography.fontSize.body,
     color: colors.textSecondary,
   },
   loginLink: {
-    fontSize: 14,
-    color: colors.primary,
-    fontWeight: typography.fontWeight.semibold,
+    fontSize: typography.fontSize.body,
+    color: colors.textPrimary,
+    fontWeight: typography.fontWeight.bold,
+    textDecorationLine: 'underline',
   },
 });

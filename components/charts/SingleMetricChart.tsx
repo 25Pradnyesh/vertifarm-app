@@ -77,7 +77,7 @@ export function SingleMetricChart({
       <Svg width={width} height={height}>
         <Defs>
           <LinearGradient id="gradientArea" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0%" stopColor={color} stopOpacity="0.25" />
+            <Stop offset="0%" stopColor={color} stopOpacity="0.12" />
             <Stop offset="100%" stopColor={color} stopOpacity="0.0" />
           </LinearGradient>
         </Defs>
@@ -92,9 +92,9 @@ export function SingleMetricChart({
                 y1={yPos}
                 x2={width - paddingRight}
                 y2={yPos}
-                stroke={colors.border}
+                stroke={colors.divider}
                 strokeWidth="1"
-                strokeDasharray="4, 4"
+                strokeLinecap="round"
               />
               <SvgText
                 x={paddingLeft - 8}
@@ -102,7 +102,7 @@ export function SingleMetricChart({
                 fontSize="10"
                 fill={colors.textMuted}
                 textAnchor="end"
-                fontWeight="500"
+                fontWeight={typography.fontWeight.regular}
               >
                 {tick}
               </SvgText>
@@ -117,17 +117,20 @@ export function SingleMetricChart({
         <Path d={pathD} stroke={color} strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
 
         {/* Circular markers at each point */}
-        {points.map((p, idx) => (
-          <Circle
-            key={`point-${idx}`}
-            cx={p.x}
-            cy={p.y}
-            r={idx === points.length - 1 ? 5 : 3.5}
-            fill={colors.surface}
-            stroke={color}
-            strokeWidth="2"
-          />
-        ))}
+        {points.map((p, idx) => {
+          const isLatest = idx === points.length - 1;
+          return (
+            <Circle
+              key={`point-${idx}`}
+              cx={p.x}
+              cy={p.y}
+              r={isLatest ? 5 : 2.5}
+              fill={isLatest ? colors.lime : colors.surface}
+              stroke={isLatest ? colors.primary : color}
+              strokeWidth={isLatest ? 2 : 1.5}
+            />
+          );
+        })}
 
         {/* X-axis tick timestamps */}
         {displayIndices.map((origIdx, idx) => {
@@ -141,7 +144,7 @@ export function SingleMetricChart({
               fontSize="9"
               fill={colors.textMuted}
               textAnchor={origIdx === lastIdx ? 'end' : 'middle'}
-              fontWeight="500"
+              fontWeight={typography.fontWeight.regular}
             >
               {time}
             </SvgText>

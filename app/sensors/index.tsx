@@ -3,8 +3,10 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
+import { ScreenHeader } from '../../components/ui/ScreenHeader';
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
+import { IconButton } from '../../components/ui/IconButton';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
@@ -54,19 +56,19 @@ export default function SensorStatusScreen() {
   const getSensorIcon = (metric: string) => {
     switch (metric) {
       case 'temperature':
-        return <Ionicons name="thermometer-outline" size={20} color={colors.metrics.temperature} />;
+        return <Ionicons name="thermometer-outline" size={spacing.iconSizeSmall} color={colors.metrics.temperature} />;
       case 'soilMoisture':
-        return <Ionicons name="water-outline" size={20} color={colors.metrics.humidity} />;
+        return <Ionicons name="water-outline" size={spacing.iconSizeSmall} color={colors.metrics.humidity} />;
       case 'ph':
-        return <Ionicons name="flask-outline" size={20} color={colors.metrics.ph} />;
+        return <Ionicons name="flask-outline" size={spacing.iconSizeSmall} color={colors.metrics.ph} />;
       case 'tds':
-        return <Ionicons name="speedometer-outline" size={20} color={colors.metrics.tds} />;
+        return <Ionicons name="speedometer-outline" size={spacing.iconSizeSmall} color={colors.metrics.tds} />;
       case 'light':
-        return <Ionicons name="sunny-outline" size={20} color={colors.metrics.light} />;
+        return <Ionicons name="sunny-outline" size={spacing.iconSizeSmall} color={colors.metrics.light} />;
       case 'camera':
-        return <Ionicons name="camera-outline" size={20} color={colors.primary} />;
+        return <Ionicons name="camera-outline" size={spacing.iconSizeSmall} color={colors.primary} />;
       default:
-        return <Ionicons name="hardware-chip-outline" size={20} color={colors.primary} />;
+        return <Ionicons name="hardware-chip-outline" size={spacing.iconSizeSmall} color={colors.primary} />;
     }
   };
 
@@ -91,73 +93,60 @@ export default function SensorStatusScreen() {
 
   return (
     <ScreenContainer scroll={true} padding={true}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => router.back()}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-          >
-            <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
-          </TouchableOpacity>
-          <Text style={styles.title}>Sensor Status</Text>
-        </View>
-
-        <View style={styles.headerActions}>
-          <TouchableOpacity
-            style={styles.actionIcon}
-            onPress={() => router.push('/sensors/add')}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            accessibilityRole="button"
-            accessibilityLabel="Add sensor"
-          >
-            <Ionicons name="add-circle-outline" size={24} color={colors.primary} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.actionIcon}
-            onPress={() => router.push('/ai/camera')}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            accessibilityRole="button"
-            accessibilityLabel="Scan a leaf"
-          >
-            <Ionicons name="scan-outline" size={22} color={colors.textPrimary} />
-          </TouchableOpacity>
-        </View>
-      </View>
+      <ScreenHeader
+        title="Sensor Status"
+        onBack={() => router.back()}
+        right={
+          <View style={styles.headerActions}>
+            <IconButton
+              icon="add"
+              onPress={() => router.push('/sensors/add')}
+              accessibilityLabel="Add sensor"
+              variant="lime"
+            />
+            <IconButton
+              icon="scan-outline"
+              onPress={() => router.push('/ai/camera')}
+              accessibilityLabel="Scan a leaf"
+              variant="light"
+            />
+          </View>
+        }
+      />
 
       {/* Top Health Status Banner */}
-      <View
-        style={[styles.statusBanner, { backgroundColor: banner.tone.background, borderColor: banner.tone.border }]}
-        accessibilityRole="summary"
-      >
-        <Ionicons name={banner.icon} size={28} color={banner.tone.primary} />
-        <View style={styles.bannerTextContainer}>
-          <Text style={[styles.bannerTitle, { color: banner.tone.text }]}>{banner.title}</Text>
-          {loadState === 'error' ? (
-            <TouchableOpacity onPress={loadSensors} accessibilityRole="button">
-              <Text style={styles.retryText}>Try again</Text>
-            </TouchableOpacity>
-          ) : (
-            updatedAt && (
-              <Text style={styles.bannerSubtitle}>
-                Updated {updatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-              </Text>
-            )
-          )}
+      <Card variant="default" padding="medium" style={styles.statusBannerCard}>
+        <View style={styles.statusBanner} accessibilityRole="summary">
+          <View style={[styles.bannerIconDisc, { backgroundColor: banner.tone.background }]}>
+            <Ionicons name={banner.icon} size={spacing.iconSize} color={banner.tone.primary} />
+          </View>
+          <View style={styles.bannerTextContainer}>
+            <Text style={[styles.bannerTitle, { color: banner.tone.text }]}>{banner.title}</Text>
+            {loadState === 'error' ? (
+              <TouchableOpacity onPress={loadSensors} accessibilityRole="button">
+                <Text style={styles.retryText}>Try again</Text>
+              </TouchableOpacity>
+            ) : (
+              updatedAt && (
+                <Text style={styles.bannerSubtitle}>
+                  Updated {updatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                </Text>
+              )
+            )}
+          </View>
         </View>
-      </View>
+      </Card>
+
+      <Text style={styles.eyebrow}>Connected Devices</Text>
 
       {/* Sensor List */}
       <View style={styles.sensorList}>
         {sensors.map((sensor) => (
-          <Card key={sensor.id} variant="default" padding="medium" style={styles.sensorCard}>
+          <Card key={sensor.id} variant="default" padding="medium">
             <View style={styles.sensorRow}>
               <View
                 style={[
-                  styles.sensorIconContainer,
+                  styles.sensorIconDisc,
                   { backgroundColor: getSensorIconBg(sensor.metric) },
                 ]}
               >
@@ -165,15 +154,14 @@ export default function SensorStatusScreen() {
               </View>
 
               <View style={styles.sensorInfo}>
-                <Text style={styles.sensorName}>{sensor.name}</Text>
-                <Text style={styles.sensorType}>{sensor.type}</Text>
+                <Text style={styles.sensorName} numberOfLines={1}>{sensor.name}</Text>
+                <Text style={styles.sensorType} numberOfLines={1}>{sensor.type}</Text>
               </View>
 
               <Badge
                 status={DEVICE_STATUS[sensor.status].level}
                 label={DEVICE_STATUS[sensor.status].label}
                 variant="subtle"
-                style={styles.activeBadge}
               />
             </View>
           </Card>
@@ -184,96 +172,82 @@ export default function SensorStatusScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  backButton: {
-    padding: spacing.xs,
-  },
-  title: {
-    fontSize: typography.fontSize.screenTitle,
-    fontWeight: typography.fontWeight.bold,
-    color: colors.textPrimary,
-  },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
-  actionIcon: {
-    padding: spacing.xs,
+  statusBannerCard: {
+    marginTop: spacing.xs,
+    marginBottom: spacing.sectionGap,
   },
   statusBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: radii.card,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    marginBottom: spacing.lg,
     gap: spacing.md,
+  },
+  bannerIconDisc: {
+    width: spacing.massive,
+    height: spacing.massive,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   bannerTextContainer: {
     flex: 1,
   },
   bannerTitle: {
     fontSize: typography.fontSize.bodyLarge,
-    fontWeight: typography.fontWeight.bold,
+    fontWeight: typography.fontWeight.semibold,
   },
   bannerSubtitle: {
     fontSize: typography.fontSize.caption,
-    color: colors.textSecondary,
-    marginTop: 2,
+    color: colors.textMuted,
+    marginTop: spacing.xs / 2,
   },
   retryText: {
     fontSize: typography.fontSize.caption,
     fontWeight: typography.fontWeight.semibold,
     color: colors.primary,
     textDecorationLine: 'underline',
-    marginTop: 2,
+    marginTop: spacing.xs / 2,
+  },
+  eyebrow: {
+    fontSize: typography.fontSize.eyebrow,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.textMuted,
+    letterSpacing: typography.letterSpacing.wide,
+    textTransform: 'uppercase',
+    marginBottom: spacing.sm,
   },
   sensorList: {
-    gap: spacing.md,
+    gap: spacing.listItemGap,
     paddingBottom: spacing.xxl,
-  },
-  sensorCard: {
-    borderRadius: radii.card,
   },
   sensorRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  sensorIconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  sensorIconDisc: {
+    width: spacing.massive,
+    height: spacing.massive,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.md,
   },
   sensorInfo: {
     flex: 1,
+    marginRight: spacing.sm,
   },
   sensorName: {
-    fontSize: 15,
+    fontSize: typography.fontSize.bodyLarge,
     fontWeight: typography.fontWeight.semibold,
     color: colors.textPrimary,
-    marginBottom: 2,
+    marginBottom: spacing.xs / 2,
   },
   sensorType: {
-    fontSize: 12,
-    color: colors.textSecondary,
-  },
-  activeBadge: {
-    paddingHorizontal: spacing.md,
+    fontSize: typography.fontSize.caption,
+    color: colors.textMuted,
   },
 });

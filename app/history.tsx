@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Alert, Image } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../components/ui/ScreenContainer';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
+import { Button } from '../components/ui/Button';
+import { IconButton } from '../components/ui/IconButton';
+import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
 import { spacing } from '../constants/spacing';
@@ -77,26 +80,17 @@ export default function HistoryScreen() {
 
   return (
     <ScreenContainer scroll={true} padding={true}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => router.back()}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
-          </TouchableOpacity>
-          <Text style={styles.title}>History</Text>
-        </View>
-
-        <TouchableOpacity
-          style={styles.refreshButton}
-          onPress={() => Alert.alert('Sync Telemetry', 'Historical records refreshed.')}
-        >
-          <Ionicons name="sync-outline" size={22} color={colors.textPrimary} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title="History"
+        onBack={() => router.back()}
+        right={(
+          <IconButton
+            icon="sync-outline"
+            accessibilityLabel="Sync telemetry"
+            onPress={() => Alert.alert('Sync Telemetry', 'Historical records refreshed.')}
+          />
+        )}
+      />
 
       {/* Tab Switcher (Alerts / Scans) */}
       <View style={styles.tabRow}>
@@ -104,6 +98,8 @@ export default function HistoryScreen() {
           style={[styles.tabButton, activeTab === 'alerts' && styles.tabButtonActive]}
           onPress={() => setActiveTab('alerts')}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityState={{ selected: activeTab === 'alerts' }}
         >
           <Text style={[styles.tabButtonText, activeTab === 'alerts' && styles.tabButtonTextActive]}>
             Alerts
@@ -114,6 +110,8 @@ export default function HistoryScreen() {
           style={[styles.tabButton, activeTab === 'scans' && styles.tabButtonActive]}
           onPress={() => setActiveTab('scans')}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityState={{ selected: activeTab === 'scans' }}
         >
           <Text style={[styles.tabButtonText, activeTab === 'scans' && styles.tabButtonTextActive]}>
             Scans
@@ -121,10 +119,7 @@ export default function HistoryScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Month Header */}
-      <View style={styles.monthHeader}>
-        <Text style={styles.monthText}>May 2025 &gt;</Text>
-      </View>
+      <Text accessibilityRole="header" style={styles.monthText}>May 2025 &gt;</Text>
 
       {/* Horizontal Day Selector */}
       <View style={styles.daysRow}>
@@ -136,6 +131,8 @@ export default function HistoryScreen() {
               style={[styles.dayItem, isSelected && styles.dayItemActive]}
               onPress={() => setSelectedDay(item.day)}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
             >
               <Text style={[styles.dayText, isSelected && styles.dayTextActive]}>
                 {item.day}
@@ -147,50 +144,55 @@ export default function HistoryScreen() {
 
       {/* Timeline Items List */}
       {activeTab === 'alerts' ? (
-        <View style={styles.timelineList}>
-          {TIMELINE_EVENTS.map((event) => (
-            <Card key={event.id} variant="default" padding="medium" style={styles.timelineCard}>
+        <Card padding="none" style={styles.timelineList}>
+          {TIMELINE_EVENTS.map((event, index) => (
+            <React.Fragment key={event.id}>
+              {index > 0 && <View style={styles.timelineDivider} />}
               <View style={styles.timelineRow}>
-                <Text style={styles.timeText}>{event.time}</Text>
-
-                <View style={styles.iconWrapper}>
-                  <Ionicons name={event.icon} size={18} color={event.iconColor} />
+                <View
+                  style={[
+                    styles.iconWrapper,
+                    { backgroundColor: colors.status[event.type].background },
+                  ]}
+                >
+                  <Ionicons name={event.icon} size={spacing.iconSizeSmall} color={event.iconColor} />
                 </View>
 
-                <Text style={styles.eventTitle} numberOfLines={1}>
-                  {event.title}
-                </Text>
+                <View style={styles.rowTextGroup}>
+                  <Text style={styles.eventTitle}>{event.title}</Text>
+                  <Text style={styles.rowMetadata}>{event.time}</Text>
+                </View>
 
                 <Badge
                   status={event.type}
                   label={event.type.charAt(0).toUpperCase() + event.type.slice(1)}
                   variant="subtle"
-                  style={styles.badgeStyle}
                 />
               </View>
-            </Card>
+            </React.Fragment>
           ))}
-        </View>
+        </Card>
       ) : (
-        <View style={styles.timelineList}>
+        <View style={styles.scansList}>
           {scans.map((scan) => (
             <TouchableOpacity
               key={scan.id}
               onPress={() => router.push({ pathname: '/ai/result', params: { id: scan.id } })}
               activeOpacity={0.7}
+              accessibilityRole="button"
             >
-              <Card variant="default" padding="medium" style={styles.timelineCard}>
+              <Card>
                 <View style={styles.scanRow}>
                   {scan.imageUrl ? (
                     <Image source={{ uri: scan.imageUrl }} style={styles.scanThumb} />
                   ) : (
                     <View style={[styles.scanThumb, styles.thumbPlaceholder]}>
-                      <Ionicons name="leaf-outline" size={20} color={colors.leafGreen} />
+                      <Ionicons name="leaf-outline" size={spacing.iconSizeSmall} color={colors.primary} />
                     </View>
                   )}
-                  <View style={styles.scanTextGroup}>
-                    <Text style={styles.scanTitle}>{scan.diseaseName}</Text>
-                    <Text style={styles.scanSub}>{scan.plantType} • {scan.timestamp}</Text>
+                  <View style={styles.rowTextGroup}>
+                    <Text style={styles.eventTitle}>{scan.diseaseName}</Text>
+                    <Text style={styles.rowMetadata}>{scan.plantType} • {scan.timestamp}</Text>
                   </View>
                   <Badge
                     status={scan.isHealthy ? 'healthy' : 'warning'}
@@ -204,171 +206,131 @@ export default function HistoryScreen() {
         </View>
       )}
 
-      {/* View Full History Link */}
-      <TouchableOpacity
-        style={styles.fullHistoryLink}
+      <Button
+        title="View Full History"
+        variant="primary"
+        fullWidth
+        style={styles.fullHistoryButton}
         onPress={() => Alert.alert('History Archive', 'Full 30-day historical log exported to telemetry storage.')}
-      >
-        <Text style={styles.fullHistoryText}>View Full History</Text>
-      </TouchableOpacity>
+      />
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  backButton: {
-    padding: spacing.xs,
-  },
-  title: {
-    fontSize: typography.fontSize.screenTitle,
-    fontWeight: typography.fontWeight.bold,
-    color: colors.textPrimary,
-  },
-  refreshButton: {
-    padding: spacing.xs,
-  },
   tabRow: {
     flexDirection: 'row',
-    backgroundColor: colors.surface,
+    backgroundColor: colors.backgroundSecondary,
     borderRadius: radii.pill,
-    padding: 4,
-    marginBottom: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    padding: spacing.xs,
+    marginBottom: spacing.sectionGap,
   },
   tabButton: {
     flex: 1,
-    paddingVertical: spacing.sm,
+    minHeight: spacing.iconButton,
     alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: radii.pill,
   },
   tabButtonActive: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.lime,
   },
   tabButtonText: {
-    fontSize: 13,
+    fontSize: typography.fontSize.label,
     fontWeight: typography.fontWeight.medium,
-    color: colors.textSecondary,
+    color: colors.textMuted,
   },
   tabButtonTextActive: {
-    color: colors.textInverse,
+    color: colors.onLime,
     fontWeight: typography.fontWeight.semibold,
   },
-  monthHeader: {
-    marginBottom: spacing.sm,
-  },
   monthText: {
-    fontSize: 15,
-    fontWeight: typography.fontWeight.bold,
-    color: colors.textPrimary,
+    fontSize: typography.fontSize.sectionTitle,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.primary,
+    marginBottom: spacing.md,
   },
   daysRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    gap: spacing.xs,
     marginBottom: spacing.xl,
-    paddingHorizontal: 2,
   },
   dayItem: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    flex: 1,
+    minHeight: spacing.iconButton,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   dayItemActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: colors.lime,
   },
   dayText: {
-    fontSize: 13,
+    fontSize: typography.fontSize.label,
     fontWeight: typography.fontWeight.semibold,
-    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
+    color: colors.textSecondary,
   },
   dayTextActive: {
-    color: colors.textInverse,
+    color: colors.onLime,
   },
   timelineList: {
-    gap: spacing.md,
     marginBottom: spacing.xl,
   },
-  timelineCard: {
-    borderRadius: radii.card,
+  scansList: {
+    gap: spacing.listItemGap,
+    marginBottom: spacing.xl,
+  },
+  timelineDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.divider,
+    marginHorizontal: spacing.cardPadding,
   },
   timelineRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.cardPadding,
+    paddingVertical: spacing.md,
   },
-  timeText: {
-    fontSize: 12,
+  rowMetadata: {
+    fontSize: typography.fontSize.caption,
     color: colors.textMuted,
-    width: 62,
   },
   iconWrapper: {
-    marginRight: spacing.sm,
+    width: spacing.iconButton,
+    height: spacing.iconButton,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   eventTitle: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: typography.fontWeight.medium,
-    color: colors.textPrimary,
-    marginRight: spacing.sm,
-  },
-  badgeStyle: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
+    fontSize: typography.fontSize.body,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.primary,
   },
   scanRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.md,
   },
   thumbPlaceholder: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.leafGreenLight,
+    backgroundColor: colors.limeSoft,
   },
   scanThumb: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.sm,
-    marginRight: spacing.md,
+    width: spacing.massive,
+    height: spacing.massive,
+    borderRadius: radii.md,
     backgroundColor: colors.backgroundSecondary,
   },
-  scanTextGroup: {
+  rowTextGroup: {
     flex: 1,
+    gap: spacing.xs,
   },
-  scanTitle: {
-    fontSize: 14,
-    fontWeight: typography.fontWeight.semibold,
-    color: colors.textPrimary,
-    marginBottom: 2,
-  },
-  scanSub: {
-    fontSize: 12,
-    color: colors.textSecondary,
-  },
-  fullHistoryLink: {
-    alignItems: 'center',
-    paddingVertical: spacing.md,
+  fullHistoryButton: {
     marginBottom: spacing.xxl,
-  },
-  fullHistoryText: {
-    fontSize: 14,
-    fontWeight: typography.fontWeight.semibold,
-    color: colors.primary,
   },
 });
