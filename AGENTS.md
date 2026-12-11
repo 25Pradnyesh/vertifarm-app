@@ -6,8 +6,8 @@ VertiFarm is a mobile-first environmental monitoring and agricultural intelligen
 
 ### Current System State
 The project currently exists as a **client-side mobile application** built on:
-- **Framework:** Expo SDK 57 (`~57.0.20`), React Native `0.86.3`, React `19.2.3`.
-- **Navigation:** Expo Router v57 (`expo-router/entry`) with file-based routing.
+- **Framework:** Expo SDK 58 (`~58.1.2`), React Native `0.88.2`, React `19.3.0`.
+- **Navigation:** Expo Router v58 (`expo-router/entry`) with file-based routing.
 - **Language:** TypeScript `~6.0.3` with strict domain typing.
 - **Visuals:** Custom Botanical SaaS design system and SVG charts (`react-native-svg`).
 - **Operational Mode:** Mock-first development. All UI components interact with an asynchronous service layer (`services/`) that returns structured mock data (`data/mock/`).
@@ -28,7 +28,7 @@ When inspecting, modifying, or reasoning about this repository, agents must adhe
 5. **PRD & Design Reference (`VertiFarm_PRD_v1.0.docx`, `design-reference.png`):** Product requirements and visual targets to explain system boundaries and target aesthetics.
 
 > [!IMPORTANT]
-> **Expo SDK 57 Documentation:** Expo has undergone significant architectural changes. Always consult the versioned Expo documentation at https://docs.expo.dev/versions/v57.0.0/ before introducing or modifying Expo APIs.
+> **Expo SDK 58 Documentation:** Expo has undergone significant architectural changes. Always consult the versioned Expo documentation at https://docs.expo.dev/versions/v58.0.0/ before introducing or modifying Expo APIs.
 
 ---
 
@@ -106,10 +106,10 @@ Domain Types (types/)
   ```bash
   npx expo install <package-name>
   ```
-  This guarantees compatibility with Expo SDK 57.
-- **Verify Version Compatibility:** Ensure new libraries support React Native `0.86.3` and React `19.2.3`.
+  This guarantees compatibility with Expo SDK 58.
+- **Verify Version Compatibility:** Ensure new libraries support React Native `0.88.2` and React `19.3.0`.
 - **No Destructive Upgrades:** Never run `npm audit fix --force`, `npm update`, or major version package upgrades unless explicitly directed by the repository owner.
-- **Consult Versioned Documentation:** Check the exact Expo SDK 57 docs at https://docs.expo.dev/versions/v57.0.0/.
+- **Consult Versioned Documentation:** Check the exact Expo SDK 58 docs at https://docs.expo.dev/versions/v58.0.0/.
 
 ---
 
@@ -172,7 +172,7 @@ The VertiFarm project progresses through 10 structured engineering stages:
 
 | Stage | Domain | Status | Description |
 |---|---|---|---|
-| **Stage 1** | Foundation | ✅ **COMPLETE** | Project initialization, Expo SDK 57 setup, Expo Router navigation tree, TypeScript domain models, mock data layer, design tokens, and base UI primitives. |
+| **Stage 1** | Foundation | ✅ **COMPLETE** | Project initialization, Expo SDK 58 setup, Expo Router navigation tree, TypeScript domain models, mock data layer, design tokens, and base UI primitives. |
 | **Stage 2** | UI/UX | ✅ **COMPLETE** | 17 routable screens, custom SVG charts (`SingleMetricChart`, `MultiMetricChart`), botanical design language, card layouts, and responsive screens. |
 | **Stage 3** | OAuth / Authentication | ✅ **COMPLETE** | Production Google OAuth 2.0 (`expo-auth-session`), JWT/userinfo decoding, persistent local auth session, auth route guards, and offline mock fallback. |
 | **Stage 4** | Backend & Database | ✅ **COMPLETE** | FastAPI REST server, PostgreSQL / Supabase schema, JWT verification, domain models, and mobile API adapter layer (`services/apiClient.ts`). |

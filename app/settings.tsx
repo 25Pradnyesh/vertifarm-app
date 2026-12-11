@@ -240,7 +240,9 @@ export default function SettingsScreen() {
         visible={confirmLogoutVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => !isLoggingOut && setConfirmLogoutVisible(false)}
+        onRequestClose={() => {
+          if (!isLoggingOut) setConfirmLogoutVisible(false);
+        }}
       >
         <View style={styles.modalBackdrop}>
           <Card variant="default" padding="large" style={styles.modalCard}>

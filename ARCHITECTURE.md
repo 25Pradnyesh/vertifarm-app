@@ -4,10 +4,10 @@
 
 VertiFarm is a mobile-first environmental monitoring and agricultural intelligence application designed for vertical farming operations. The application provides indoor growers, agronomists, and greenhouse managers with real-time insight into climate conditions, soil and nutrient levels, crop health diagnostics, and prioritized operational alerts.
 
-As of today, the project exists as a **client-side mobile application** built on React Native and Expo SDK 57. The application is completely functional from a user-interface and client-workflow perspective, operating in a **mock-first development mode**:
+As of today, the project exists as a **client-side mobile application** built on React Native and Expo SDK 58. The application is completely functional from a user-interface and client-workflow perspective, operating in a **mock-first development mode**:
 
-- **Client Execution:** The app runs cross-platform across iOS, Android, and Web environments using React Native 0.86.3, React 19.2.3, and Expo SDK 57.
-- **Routing & Navigation:** Declarative, file-based routing is powered by Expo Router v57, structured into authenticated flows, bottom tab navigation, and parameterized detail stack routes.
+- **Client Execution:** The app runs cross-platform across iOS, Android, and Web environments using React Native 0.88.2, React 19.3.0, and Expo SDK 58.
+- **Routing & Navigation:** Declarative, file-based routing is powered by Expo Router v58, structured into authenticated flows, bottom tab navigation, and parameterized detail stack routes.
 - **Service Abstraction:** UI components never query data directly; all data access is mediated through a dedicated service layer (`services/`).
 - **Data Source:** Services currently consume structured mock datasets (`data/mock/`) with simulated asynchronous network delays to replicate real API latency.
 - **Authentication:** Google OAuth 2.0 authentication is implemented on the client via `expo-auth-session`, paired with local session persistence and an email/password authentication fallback for offline development.
@@ -31,7 +31,7 @@ graph TB
         User(["User / Operator"])
 
         subgraph Presentation["Presentation Layer"]
-            RN["Expo / React Native App (SDK 57 / RN 0.86)"]
+            RN["Expo / React Native App (SDK 58 / RN 0.88)"]
             Router["Expo Router (File-Based Navigation)"]
 
             subgraph Screens["Screen Layer (app/)"]
@@ -122,9 +122,9 @@ graph TB
 ## 3. Frontend Architecture
 
 ### 3.1 Expo & React Native Framework
-- **Expo SDK Version:** Expo SDK 57 (`~57.0.20`), configured through [app.json](file:///d:/farm-app/app.json).
-- **React Native Version:** React Native `0.86.3` with React `19.2.3` and React DOM `19.2.3`.
-- **Target Platforms:** iOS, Android, and Web (`react-native-web` `^0.21.2`).
+- **Expo SDK Version:** Expo SDK 58 (`~58.1.2`), configured through [app.json](file:///d:/farm-app/app.json).
+- **React Native Version:** React Native `0.88.2` with React `19.3.0` and React DOM `19.3.0`.
+- **Target Platforms:** iOS, Android, and Web (`react-native-web` `^0.21.4`).
 - **Configuration & Plugins:**
   - Application name: `VertiFarm`, slug: `vertifarm`.
   - Custom URL scheme: `vertifarm://` registered for deep linking and OAuth callback handling.
@@ -134,7 +134,7 @@ graph TB
   - Splash configuration: Contain resize mode with `#1B3B2B` brand background color.
 
 ### 3.2 TypeScript Configuration
-- **TypeScript Version:** `~6.0.3` running with `@types/react` `~19.2.2`.
+- **TypeScript Version:** `~6.0.3` running with `@types/react` `~19.3.0`.
 - **Strict Typing:** All components, service interfaces, hooks, and navigation parameters are strictly typed.
 - **Domain Models:** Centralized in [types/index.ts](file:///d:/farm-app/types/index.ts). No loose `any` types are utilized in component props or domain interfaces.
 - **Type Checking:** Validated via `npx tsc --noEmit` with zero compiler errors.
@@ -454,7 +454,7 @@ Environment variables are defined in [.env.example](file:///d:/farm-app/.env.exa
 
 ## 9. Navigation Architecture
 
-Navigation in VertiFarm is structured via Expo Router v57. The route hierarchy is organized into distinct navigational domains:
+Navigation in VertiFarm is structured via Expo Router v58. The route hierarchy is organized into distinct navigational domains:
 
 ```mermaid
 graph TD
@@ -524,7 +524,7 @@ The table below contrasts the current, fully verified state of the codebase agai
 
 | Layer | Current (Implemented Today) | Planned (Future Architecture) |
 |---|---|---|
-| **Mobile UI** | React Native 0.86, Expo SDK 57, Expo Router v57, TypeScript 6.0, custom SVG charting (`react-native-svg`), botanical design tokens. | Production mobile app on Google Play Store & Apple App Store; offline synchronization, native secure storage, haptic feedback. |
+| **Mobile UI** | React Native 0.88, Expo SDK 58, Expo Router v58, TypeScript 6.0, custom SVG charting (`react-native-svg`), botanical design tokens. | Production mobile app on Google Play Store & Apple App Store; offline synchronization, native secure storage, haptic feedback. |
 | **Authentication** | Client-side Google OAuth 2.0 (`expo-auth-session`), local session storage, FastAPI token verification & offline dev authentication. | Backend session cookies and refresh token rotators; Supabase Auth production synchronization. |
 | **API** | FastAPI RESTful API (`backend/app/`) with automated OpenAPI docs, auth guards, telemetry endpoints, and WebSockets. | Multi-instance load balancing, external API rate limiting, and automated health telemetry. |
 | **Database** | PostgreSQL / Supabase schema (`schema.sql`) with user isolation, RLS policies, and in-memory transactional database (`db/session.py`). | Live Supabase PostgreSQL managed cluster with automated migration pipelines. |

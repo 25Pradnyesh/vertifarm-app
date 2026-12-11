@@ -54,12 +54,12 @@ Then open http://localhost:8081 and sign in with any email and password (dev log
 
 | Tool | Version | Check |
 |---|---|---|
-| Node.js | 20+ (24.x tested) | `node --version` |
+| Node.js | 22.x from 22.13, 24.x from 24.3, or 26+ (24.16.0 tested) | `node --version` |
 | Python | 3.13 (tested) or 3.12 | `py -0` |
 | Git | any | `git --version` |
 | Mosquitto (optional) | 2.x, from https://mosquitto.org/download/ | `& "C:\Program Files\mosquitto\mosquitto.exe" -h` |
 | Android Studio + SDK (optional) | only for an emulator or `npx expo run:android` | `adb --version` |
-| Expo Go (optional) | build for SDK 57, on the phone | — |
+| Expo Go (optional) | build for SDK 58, on the phone | — |
 
 Allow PowerShell to run the venv activation script (only for the current user):
 

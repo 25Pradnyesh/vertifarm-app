@@ -137,7 +137,7 @@ graph TB
 
 | Layer | Technologies |
 |-------|-------------|
-| **Mobile** | React Native 0.86, Expo SDK 57, TypeScript 6.0, Expo Router |
+| **Mobile** | React Native 0.88.2, React 19.3.0, Expo SDK 58, TypeScript 6.0.3, Expo Router 58 |
 | **Backend** | FastAPI, PostgreSQL/Supabase, MQTT (Mosquitto), Redis (caching) |
 | **IoT Edge** | STM32 (C/C++), ESP32 (Arduino), MQTT, Wi-Fi |
 | **AI/ML** | Python, TensorFlow/PyTorch, OpenCV, FastAPI inference endpoints |

@@ -83,3 +83,6 @@ dataset_augmented/
 # Curated Negative Dataset Images (Binaries ignored, manifests tracked)
 dataset_negative/raw/
 dataset_negative/raw_expanded/
+
+# Local Android emulator profile (kept on D:)
+/.android-avd/
