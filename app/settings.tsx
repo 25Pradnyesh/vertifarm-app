@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, Switch, Alert, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image, Switch, Alert, Modal } from 'react-native';
 import { useRouter } from 'expo-router';
 import { goBack } from '../utils/navigation';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,28 +18,20 @@ export default function SettingsScreen() {
   const [isDarkMode, setIsDarkMode] = useState(false);
   const currentUser = authService.getCurrentUser();
 
-  const handleLogout = async () => {
-    // Alert.alert with button callbacks does not work reliably on Expo Web;
-    // use window.confirm for web and native Alert for iOS/Android.
-    if (Platform.OS === 'web') {
-      const confirmed = typeof window !== 'undefined' &&
-        window.confirm('Are you sure you want to log out of your VertiFarm account?');
-      if (confirmed) {
-        await authService.logout();
-        router.replace('/(auth)/login');
-      }
-    } else {
-      Alert.alert('Sign Out', 'Are you sure you want to log out of your VertiFarm account?', [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Logout',
-          style: 'destructive',
-          onPress: async () => {
-            await authService.logout();
-            router.replace('/(auth)/login');
-          },
-        },
-      ]);
+  // In-app confirm sheet: window.confirm is silently suppressed in embedded webviews,
+  // and Alert button callbacks are unreliable on Expo Web, so one Modal serves all platforms.
+  const [confirmLogoutVisible, setConfirmLogoutVisible] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const handleConfirmLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await authService.logout();
+      setConfirmLogoutVisible(false);
+      router.replace('/(auth)/login');
+    } catch (err) {
+      console.error('Logout failed:', err);
+      setIsLoggingOut(false);
     }
   };
 
@@ -234,7 +226,7 @@ export default function SettingsScreen() {
       <Card
         variant="default"
         padding="medium"
-        onPress={handleLogout}
+        onPress={() => setConfirmLogoutVisible(true)}
         accessibilityLabel="Logout"
         style={styles.logoutCard}
       >
@@ -243,6 +235,40 @@ export default function SettingsScreen() {
           <Text style={styles.logoutText}>Logout</Text>
         </View>
       </Card>
+
+      <Modal
+        visible={confirmLogoutVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => !isLoggingOut && setConfirmLogoutVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <Card variant="default" padding="large" style={styles.modalCard}>
+            <Text style={styles.modalTitle} accessibilityRole="header">
+              Log out?
+            </Text>
+            <Text style={styles.modalBody}>
+              You will need to sign in again to see your farm data.
+            </Text>
+            <View style={styles.modalActions}>
+              <Button
+                title="Cancel"
+                variant="outline"
+                onPress={() => setConfirmLogoutVisible(false)}
+                disabled={isLoggingOut}
+                style={styles.modalButton}
+              />
+              <Button
+                title="Logout"
+                variant="dark"
+                onPress={handleConfirmLogout}
+                loading={isLoggingOut}
+                style={styles.modalButton}
+              />
+            </View>
+          </Card>
+        </View>
+      </Modal>
     </ScreenContainer>
   );
 }
@@ -340,5 +366,34 @@ const styles = StyleSheet.create({
     fontSize: typography.fontSize.button,
     fontWeight: typography.fontWeight.semibold,
     color: colors.status.critical.primary,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: colors.scrim,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.screenPadding,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 400,
+  },
+  modalTitle: {
+    fontSize: typography.fontSize.sectionTitle,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.textPrimary,
+  },
+  modalBody: {
+    marginTop: spacing.sm,
+    fontSize: typography.fontSize.body,
+    color: colors.textSecondary,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    marginTop: spacing.xl,
+  },
+  modalButton: {
+    flex: 1,
   },
 });
