@@ -26,6 +26,10 @@ export const spacing = {
   iconSizeLarge: 32,
   iconSizeSmall: 20,
   iconButton: 44, // Round header icon buttons (min touch target)
+  brandMark: 80,
+  formMaxWidth: 440,
+  inputMinHeight: 60,
+  outlineWidth: 1,
   tabBarHeight: 64,
   tabBarClearance: 112, // Bottom scroll padding so content clears the floating tab bar
 };

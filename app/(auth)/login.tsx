@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   TextInput,
   ActivityIndicator,
   Alert,
   Platform,
-  ImageBackground,
+  KeyboardAvoidingView,
+  ScrollView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { goBack } from '../../utils/navigation';
@@ -17,6 +17,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Google from 'expo-auth-session/providers/google';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { Button } from '../../components/ui/Button';
+import { CustomText } from '../../components/ui/CustomText';
 import { IconButton } from '../../components/ui/IconButton';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
@@ -35,6 +36,8 @@ export default function LoginScreen() {
   const [isEmailLoading, setIsEmailLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const [unavailableFeature, setUnavailableFeature] = useState<'Password reset' | 'Phone sign-in' | null>(null);
 
   // Warm up system browser on Android for smoother OAuth popup
   useEffect(() => {
@@ -117,6 +120,7 @@ export default function LoginScreen() {
   }, [router]);
 
   const handleGoogleSignIn = async () => {
+    setUnavailableFeature(null);
     setErrorMessage(null);
 
     // If Google OAuth credentials are not set up in .env yet, inform the user
@@ -147,6 +151,7 @@ export default function LoginScreen() {
   };
 
   const handleLogin = async () => {
+    setUnavailableFeature(null);
     setIsEmailLoading(true);
     setErrorMessage(null);
     try {
@@ -159,370 +164,309 @@ export default function LoginScreen() {
     }
   };
 
+  const googleDisabled = !isGoogleConfigured || isGoogleLoading || isEmailLoading;
+
+  const showUnavailable = (feature: 'Password reset' | 'Phone sign-in') => {
+    if (Platform.OS === 'web') {
+      setUnavailableFeature(feature);
+    } else {
+      Alert.alert('Not available yet', `${feature} is not available yet.`);
+    }
+  };
+
+  const availabilityNotice = unavailableFeature && (
+    <CustomText accessibilityRole="alert" color={colors.textSecondary} style={styles.notice}>
+      {unavailableFeature} is not available yet.
+    </CustomText>
+  );
+
   return (
-    <ScreenContainer scroll={true} padding={true}>
-      {/* Header */}
-      <View style={styles.headerRow}>
-        <IconButton icon="arrow-back" onPress={() => goBack('/splash')} accessibilityLabel="Go back" />
-        <View style={styles.brandPill}>
-          <View style={styles.logoDisc}>
-            <Ionicons name="leaf" size={14} color={colors.onLime} />
-          </View>
-          <Text style={styles.brandText}>VertiFarm</Text>
-        </View>
-      </View>
-
-      {/* Photo banner */}
-      <ImageBackground
-        source={{ uri: 'https://images.unsplash.com/photo-1530836369250-ef72a3f5cda8?w=900' }}
-        style={styles.banner}
-        imageStyle={styles.bannerImage}
-        resizeMode="cover"
-        accessibilityIgnoresInvertColors
+    <ScreenContainer scroll={false} padding={false} edges={['top', 'bottom', 'left', 'right']}>
+      <KeyboardAvoidingView
+        style={styles.viewport}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={styles.bannerChip}>
-          <View style={styles.bannerDot} />
-          <Text style={styles.bannerChipText}>Greenhouse 1 · live</Text>
-        </View>
-      </ImageBackground>
-
-      {/* Title */}
-      <Text style={styles.title}>Welcome back</Text>
-      <Text style={styles.subtitle}>Sign in to your VertiFarm account</Text>
-
-      {/* Error Message Box */}
-      {errorMessage ? (
-        <View style={styles.errorContainer}>
-          <Ionicons name="alert-circle-outline" size={18} color={colors.status.critical.primary} />
-          <Text style={styles.errorText}>{errorMessage}</Text>
-        </View>
-      ) : null}
-
-      {/* Email Input */}
-      <View style={styles.inputContainer}>
-        <View style={styles.inputWrapper}>
-          <Ionicons name="mail-outline" size={20} color={colors.textSecondary} />
-          <TextInput
-            style={styles.input}
-            placeholder="Email"
-            placeholderTextColor={colors.textMuted}
-            value={email}
-            onChangeText={(text) => {
-              setEmail(text);
-              if (errorMessage) setErrorMessage(null);
-            }}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-        </View>
-      </View>
-
-      {/* Password Input */}
-      <View style={styles.inputContainer}>
-        <View style={styles.inputWrapper}>
-          <Ionicons name="lock-closed-outline" size={20} color={colors.textSecondary} />
-          <TextInput
-            style={styles.input}
-            placeholder="Password"
-            placeholderTextColor={colors.textMuted}
-            value={password}
-            onChangeText={(text) => {
-              setPassword(text);
-              if (errorMessage) setErrorMessage(null);
-            }}
-            secureTextEntry={!showPassword}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          <TouchableOpacity
-            onPress={() => setShowPassword(!showPassword)}
-            accessibilityRole="button"
-            accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
-          >
-            <Ionicons
-              name={showPassword ? 'eye-outline' : 'eye-off-outline'}
-              size={20}
-              color={colors.textSecondary}
-            />
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* Forgot Password */}
-      <TouchableOpacity style={styles.forgotPassword}>
-        <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
-      </TouchableOpacity>
-
-      {/* Login Button */}
-      <Button
-        title="Log in"
-        onPress={handleLogin}
-        variant="primary"
-        fullWidth
-        loading={isEmailLoading}
-        disabled={isGoogleLoading || isEmailLoading}
-      />
-
-      {/* Divider */}
-      <View style={styles.dividerContainer}>
-        <View style={styles.divider} />
-        <Text style={styles.dividerText}>or continue with</Text>
-        <View style={styles.divider} />
-      </View>
-
-      {/* Social Login */}
-      <View style={styles.socialContainer}>
-        <TouchableOpacity
-          style={[
-            styles.socialButton,
-            (!isGoogleConfigured || isGoogleLoading) && styles.socialButtonDisabled,
-          ]}
-          onPress={handleGoogleSignIn}
-          disabled={!isGoogleConfigured || isGoogleLoading || isEmailLoading}
-          activeOpacity={0.7}
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          {isGoogleLoading ? (
-            <ActivityIndicator size="small" color={colors.textPrimary} />
-          ) : (
-            <>
-              <Ionicons
-                name="logo-google"
-                size={20}
-                color={isGoogleConfigured ? colors.textPrimary : colors.textMuted}
+          <IconButton
+            icon="arrow-back"
+            variant="lime"
+            style={styles.back}
+            onPress={() => goBack('/splash')}
+            accessibilityLabel="Go back"
+          />
+          <View style={styles.form}>
+            <View style={styles.heading}>
+              <Ionicons name="leaf" size={spacing.brandMark} color={colors.primary} accessible={false} />
+              <CustomText variant="title" weight="bold" accessibilityRole="header" style={styles.title}>
+                Welcome Back
+              </CustomText>
+              <CustomText color={colors.textSecondary} style={styles.subtitle}>
+                Sign in to your VertiFarm account
+              </CustomText>
+            </View>
+
+            <View style={styles.field}>
+              <Ionicons name="mail" size={spacing.iconSizeSmall} color={colors.textSecondary} />
+              <TextInput
+                style={styles.input}
+                accessibilityLabel="Email"
+                placeholder="Email"
+                placeholderTextColor={colors.textMuted}
+                value={email}
+                onChangeText={(text) => {
+                  setEmail(text);
+                  setErrorMessage(null);
+                  setUnavailableFeature(null);
+                }}
+                keyboardType="email-address"
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect={false}
               />
-              <Text
-                style={[
-                  styles.socialButtonText,
-                  !isGoogleConfigured && styles.socialButtonTextDisabled,
-                ]}
+            </View>
+            <View style={[styles.field, styles.passwordField]}>
+              <Ionicons name="lock-closed" size={spacing.iconSizeSmall} color={colors.textSecondary} />
+              <TextInput
+                style={styles.input}
+                accessibilityLabel="Password"
+                placeholder="Password"
+                placeholderTextColor={colors.textMuted}
+                value={password}
+                onChangeText={(text) => {
+                  setPassword(text);
+                  setErrorMessage(null);
+                  setUnavailableFeature(null);
+                }}
+                secureTextEntry={!showPassword}
+                autoComplete="current-password"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              <TouchableOpacity
+                style={styles.eye}
+                onPress={() => setShowPassword((visible) => !visible)}
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
               >
-                Google
-              </Text>
-            </>
-          )}
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.socialButton} activeOpacity={0.7}>
-          <Ionicons name="call-outline" size={20} color={colors.textPrimary} />
-          <Text style={styles.socialButtonText}>Phone</Text>
-        </TouchableOpacity>
-      </View>
+                <Ionicons
+                  name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                  size={spacing.iconSizeSmall}
+                  color={colors.textSecondary}
+                />
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Forgot Password?"
+              style={styles.forgot}
+              onPress={() => showUnavailable('Password reset')}
+            >
+              <CustomText weight="semibold" color={colors.primary}>Forgot Password?</CustomText>
+            </TouchableOpacity>
+            {unavailableFeature === 'Password reset' && availabilityNotice}
+            {errorMessage && (
+              <View style={styles.error} accessibilityRole="alert">
+                <Ionicons name="alert-circle-outline" size={spacing.iconSizeSmall} color={colors.status.critical.text} />
+                <CustomText variant="label" color={colors.status.critical.text} style={styles.errorText}>
+                  {errorMessage}
+                </CustomText>
+              </View>
+            )}
+            <Button
+              title="Login"
+              variant="dark"
+              size="large"
+              fullWidth
+              style={styles.login}
+              onPress={handleLogin}
+              loading={isEmailLoading}
+              disabled={isGoogleLoading || isEmailLoading}
+            />
 
-      {/* OAuth Configuration Notice if credentials are not configured */}
-      {!isGoogleConfigured && (
-        <View style={styles.oauthNoticeContainer}>
-          <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
-          <Text style={styles.oauthNoticeText}>
-            Google Sign-In requires OAuth credentials. Copy .env.example to .env and add your Google Cloud Client ID. See .env.example for step-by-step instructions.
-          </Text>
-        </View>
-      )}
+            <View style={styles.dividerRow}>
+              <View style={styles.line} />
+              <CustomText variant="label" color={colors.textSecondary}>or continue with</CustomText>
+              <View style={styles.line} />
+            </View>
+            <View style={styles.socialRow}>
+              <TouchableOpacity
+                style={[styles.socialButton, googleDisabled && styles.disabled]}
+                onPress={handleGoogleSignIn}
+                disabled={googleDisabled}
+                accessibilityRole="button"
+                accessibilityLabel="Google"
+                accessibilityHint={isGoogleConfigured ? 'Sign in with Google' : 'Google sign-in is not configured'}
+                accessibilityState={{ disabled: googleDisabled, busy: isGoogleLoading }}
+              >
+                {isGoogleLoading ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <>
+                    <Ionicons name="logo-google" size={spacing.iconSize} color={colors.primary} />
+                    <CustomText variant="button" weight="bold">Google</CustomText>
+                  </>
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.socialButton}
+                onPress={() => showUnavailable('Phone sign-in')}
+                accessibilityRole="button"
+                accessibilityLabel="Phone"
+              >
+                <Ionicons name="call" size={spacing.iconSize} color={colors.leafGreen} />
+                <CustomText variant="button" weight="bold">Phone</CustomText>
+              </TouchableOpacity>
+            </View>
+            {unavailableFeature === 'Phone sign-in' && availabilityNotice}
+          </View>
 
-      {/* Sign Up Link */}
-      <View style={styles.signupContainer}>
-        <Text style={styles.signupText}>Don't have an account? </Text>
-        <TouchableOpacity onPress={() => router.push('/(auth)/signup')}>
-          <Text style={styles.signupLink}>Sign Up</Text>
-        </TouchableOpacity>
-      </View>
+          <View style={styles.footer}>
+            <CustomText color={colors.textSecondary}>Don't have an account?</CustomText>
+            <TouchableOpacity
+              accessibilityRole="link"
+              accessibilityLabel="Sign Up"
+              onPress={() => router.push('/(auth)/signup')}
+              style={styles.signup}
+            >
+              <CustomText weight="bold" color={colors.primary}>Sign Up</CustomText>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: spacing.md,
-    marginBottom: spacing.lg,
-  },
-  brandPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingLeft: spacing.xs + 2,
-    paddingRight: spacing.lg,
-    height: spacing.iconButton,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surface,
-  },
-  logoDisc: {
-    width: 32,
-    height: 32,
-    borderRadius: radii.pill,
-    backgroundColor: colors.lime,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandText: {
-    fontSize: typography.fontSize.body,
-    fontWeight: typography.fontWeight.bold,
-    color: colors.textPrimary,
-  },
-  banner: {
-    height: 168,
-    borderRadius: radii.cardLarge,
-    overflow: 'hidden',
-    justifyContent: 'flex-end',
-    padding: spacing.lg,
-    marginBottom: spacing.xxl,
-    backgroundColor: colors.primary,
-  },
-  bannerImage: {
-    borderRadius: radii.cardLarge,
-  },
-  bannerChip: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    borderRadius: radii.pill,
-    backgroundColor: colors.lime,
-  },
-  bannerDot: {
-    width: 7,
-    height: 7,
-    borderRadius: radii.pill,
-    backgroundColor: colors.primary,
-  },
-  bannerChipText: {
-    fontSize: typography.fontSize.caption,
-    fontWeight: typography.fontWeight.semibold,
-    color: colors.onLime,
-  },
-  title: {
-    fontSize: typography.fontSize.screenTitle,
-    fontWeight: typography.fontWeight.bold,
-    letterSpacing: typography.letterSpacing.tight,
-    color: colors.textPrimary,
-    marginBottom: spacing.xs,
-  },
-  subtitle: {
-    fontSize: typography.fontSize.body,
-    color: colors.textSecondary,
-    marginBottom: spacing.xxl,
-  },
-  errorContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.status.critical.background,
-    borderRadius: radii.input,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    marginBottom: spacing.lg,
-    gap: spacing.sm,
-  },
-  errorText: {
-    fontSize: typography.fontSize.label,
-    color: colors.status.critical.text,
+  viewport: {
     flex: 1,
   },
-  inputContainer: {
-    marginBottom: spacing.md,
+  content: {
+    flexGrow: 1,
+    width: '100%',
+    maxWidth: spacing.formMaxWidth,
+    alignSelf: 'center',
+    paddingHorizontal: spacing.xxl,
+    paddingVertical: spacing.lg,
   },
-  inputWrapper: {
+  back: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.leafGreenLight,
+  },
+  form: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingVertical: spacing.lg,
+  },
+  heading: {
+    alignItems: 'center',
+    marginBottom: spacing.xxxl,
+  },
+  title: {
+    marginTop: spacing.md,
+    textAlign: 'center',
+  },
+  subtitle: {
+    marginTop: spacing.sm,
+    fontSize: typography.fontSize.navTitle,
+    textAlign: 'center',
+  },
+  field: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
+    minHeight: spacing.inputMinHeight,
+    paddingHorizontal: spacing.inputPadding,
     borderRadius: radii.input,
-    paddingHorizontal: spacing.lg,
-    minHeight: 56,
-    borderWidth: 1,
+    borderWidth: spacing.outlineWidth,
     borderColor: colors.border,
+    backgroundColor: colors.primaryMuted,
+  },
+  passwordField: {
+    marginTop: spacing.md,
+    paddingRight: spacing.xs,
   },
   input: {
     flex: 1,
+    alignSelf: 'stretch',
+    minWidth: 0,
     marginLeft: spacing.md,
     paddingVertical: spacing.md,
     fontSize: typography.fontSize.input,
     color: colors.textPrimary,
   },
-  forgotPassword: {
+  eye: {
+    width: spacing.iconButton,
+    minHeight: spacing.iconButton,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  forgot: {
     alignSelf: 'flex-end',
-    marginTop: spacing.xs,
-    marginBottom: spacing.xl,
+    justifyContent: 'center',
+    minHeight: spacing.iconButton,
   },
-  forgotPasswordText: {
-    fontSize: typography.fontSize.label,
-    color: colors.primaryLight,
-    fontWeight: typography.fontWeight.semibold,
+  notice: {
+    paddingVertical: spacing.sm,
+    textAlign: 'center',
   },
-  dividerContainer: {
+  error: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: spacing.xl,
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radii.input,
+    backgroundColor: colors.status.critical.background,
   },
-  divider: {
+  errorText: {
     flex: 1,
-    height: 1,
-    backgroundColor: colors.divider,
   },
-  dividerText: {
-    marginHorizontal: spacing.md,
-    fontSize: typography.fontSize.caption,
-    color: colors.textMuted,
+  login: {
+    marginTop: spacing.sm,
+    borderRadius: radii.input,
   },
-  socialContainer: {
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginTop: spacing.sectionGap,
+    marginBottom: spacing.lg,
+  },
+  line: {
+    flex: 1,
+    height: spacing.outlineWidth,
+    backgroundColor: colors.border,
+  },
+  socialRow: {
     flexDirection: 'row',
     gap: spacing.md,
-    marginBottom: spacing.lg,
   },
   socialButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
     gap: spacing.sm,
-    minHeight: 52,
+    paddingVertical: spacing.lg,
+    borderRadius: radii.input,
+    borderWidth: spacing.outlineWidth,
+    borderColor: colors.borderDark,
   },
-  socialButtonDisabled: {
+  disabled: {
     opacity: 0.5,
   },
-  socialButtonText: {
-    fontSize: typography.fontSize.body,
-    fontWeight: typography.fontWeight.semibold,
-    color: colors.textPrimary,
-  },
-  socialButtonTextDisabled: {
-    color: colors.textMuted,
-  },
-  oauthNoticeContainer: {
+  footer: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: colors.surfaceSubtle,
-    borderRadius: radii.input,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
-    gap: spacing.sm,
-  },
-  oauthNoticeText: {
-    fontSize: typography.fontSize.caption,
-    color: colors.textSecondary,
-    flex: 1,
-    lineHeight: typography.fontSize.caption * typography.lineHeight.relaxed,
-  },
-  signupContainer: {
-    flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: spacing.md,
-    marginBottom: spacing.xxl,
+    columnGap: spacing.sm,
   },
-  signupText: {
-    fontSize: typography.fontSize.body,
-    color: colors.textSecondary,
-  },
-  signupLink: {
-    fontSize: typography.fontSize.body,
-    color: colors.textPrimary,
-    fontWeight: typography.fontWeight.bold,
-    textDecorationLine: 'underline',
+  signup: {
+    justifyContent: 'center',
+    minHeight: spacing.iconButton,
   },
 });
