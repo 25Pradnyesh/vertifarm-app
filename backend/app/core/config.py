@@ -21,8 +21,14 @@ class Settings:
     except Exception:
         CORS_ORIGINS: List[str] = ["*"]
         
-    # JWT & Security
-    JWT_SECRET: str = os.getenv("JWT_SECRET", "vertifarm-dev-secret-key-change-in-production")
+    # Development Flags
+    # Explicit opt-in: allows dev tokens, passwordless email login and built-in dev secrets
+    ALLOW_DEV_AUTH: bool = os.getenv("ALLOW_DEV_AUTH", "false").lower() in ("true", "1", "yes")
+
+    # JWT & Security: deployment-provided secrets are mandatory outside dev mode
+    JWT_SECRET: str = os.getenv("JWT_SECRET") or ("vertifarm-dev-only-jwt-secret" if ALLOW_DEV_AUTH else "")
+    # Per-device keys are HMAC-SHA256(DEVICE_SECRET, sensor_id), sent as X-Device-Key
+    DEVICE_SECRET: str = os.getenv("DEVICE_SECRET") or ("vertifarm-dev-only-device-secret" if ALLOW_DEV_AUTH else "")
     JWT_ALGORITHM: str = os.getenv("JWT_ALGORITHM", "HS256")
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "1440"))
     
@@ -32,14 +38,14 @@ class Settings:
     GOOGLE_IOS_CLIENT_ID: str = os.getenv("GOOGLE_IOS_CLIENT_ID", os.getenv("EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID", ""))
     GOOGLE_ANDROID_CLIENT_ID: str = os.getenv("GOOGLE_ANDROID_CLIENT_ID", os.getenv("EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID", ""))
 
-    # Development Flags
-    # When enabled, allows development tokens and test credentials for offline workflows
-    ALLOW_DEV_AUTH: bool = os.getenv("ALLOW_DEV_AUTH", "true").lower() in ("true", "1", "yes")
-
     # Supabase / Database
     DATABASE_URL: str = os.getenv("DATABASE_URL", "")
     SUPABASE_URL: str = os.getenv("SUPABASE_URL", "")
     SUPABASE_SERVICE_ROLE_KEY: str = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
+    SUPABASE_CAMERA_BUCKET: str = os.getenv("SUPABASE_CAMERA_BUCKET", "esp32-images")
+    SUPABASE_CAMERA_PREFIX: str = os.getenv("SUPABASE_CAMERA_PREFIX", "camera_01")
+    SUPABASE_CAMERA_SENSOR_ID: str = os.getenv("SUPABASE_CAMERA_SENSOR_ID", "s-6")
+    SUPABASE_SYNC_INTERVAL_SECONDS: int = int(os.getenv("SUPABASE_SYNC_INTERVAL_SECONDS", "10"))
 
     # MQTT Broker Configuration
     MQTT_ENABLED: bool = os.getenv("MQTT_ENABLED", "false").lower() in ("true", "1", "yes")
@@ -49,6 +55,9 @@ class Settings:
     MQTT_PASSWORD: str = os.getenv("MQTT_PASSWORD", "")
     MQTT_CLIENT_ID: str = os.getenv("MQTT_CLIENT_ID", "vertifarm-fastapi-backend")
     MQTT_KEEPALIVE: int = int(os.getenv("MQTT_KEEPALIVE", "60"))
+
+    # Camera uploads (relative paths are resolved from the backend directory)
+    CAMERA_UPLOAD_DIR: Path = Path(__file__).resolve().parents[2] / (os.getenv("CAMERA_UPLOAD_DIR") or "uploads")
 
     # AI Model Configuration
     _models_dir = Path(__file__).resolve().parent.parent.parent.parent / "models"
@@ -87,3 +96,8 @@ class Settings:
     SENSOR_OFFLINE_TIMEOUT_SECONDS: float = float(os.getenv("SENSOR_OFFLINE_TIMEOUT_SECONDS", "60.0"))
 
 settings = Settings()
+
+if not settings.JWT_SECRET or not settings.DEVICE_SECRET:
+    raise RuntimeError(
+        "JWT_SECRET and DEVICE_SECRET must be set. For local development only, set ALLOW_DEV_AUTH=true."
+    )

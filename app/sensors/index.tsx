@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
+import { goBack } from '../../utils/navigation';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { ScreenHeader } from '../../components/ui/ScreenHeader';
@@ -95,7 +96,7 @@ export default function SensorStatusScreen() {
     <ScreenContainer scroll={true} padding={true}>
       <ScreenHeader
         title="Sensor Status"
-        onBack={() => router.back()}
+        onBack={() => goBack('/more')}
         right={
           <View style={styles.headerActions}>
             <IconButton

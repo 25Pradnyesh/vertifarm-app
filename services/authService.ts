@@ -225,19 +225,14 @@ export const authService = {
     try {
       const stored = storage.getItem(STORAGE_KEY);
       if (stored) {
-        currentUserSession = JSON.parse(stored) as AuthUser;
-        // If stored session lacks an accessToken and backend is reachable, re-authenticate
-        if (!currentUserSession.accessToken && apiClient.isConfigured() && currentUserSession.email) {
-          try {
-            const res = await apiClient.post<{ access_token: string; user: AuthUser }>('/auth/login', {
-              email: currentUserSession.email,
-            });
-            currentUserSession.accessToken = res.access_token;
-            storage.setItem(STORAGE_KEY, JSON.stringify(currentUserSession));
-          } catch (e) {
-            console.warn('[authService] Could not auto-refresh access token on restore:', e);
-          }
+        const restored = JSON.parse(stored) as AuthUser;
+        // An email alone is not a credential: a backend session without a token needs a fresh sign-in.
+        if (apiClient.isConfigured() && !restored.accessToken) {
+          storage.removeItem(STORAGE_KEY);
+          currentUserSession = null;
+          return null;
         }
+        currentUserSession = restored;
         return currentUserSession;
       }
     } catch (err) {

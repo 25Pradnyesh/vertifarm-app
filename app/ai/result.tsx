@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import { goBack } from '../../utils/navigation';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { Card } from '../../components/ui/Card';
@@ -24,12 +25,36 @@ import { radii } from '../../constants/radii';
 import { aiService } from '../../services/aiService';
 import { ScanDiagnosisResponse, AIScan } from '../../types';
 
+function ScanPhoto({ scan, sourceUri }: { scan: AIScan; sourceUri?: string }) {
+  const [failedUris, setFailedUris] = useState<string[]>([]);
+  const uri = [scan.imageUrl, sourceUri].find((candidate) => candidate && !failedUris.includes(candidate));
+
+  if (uri) {
+    return (
+      <Image
+        key={uri}
+        source={{ uri }}
+        style={styles.leafPhoto}
+        resizeMode="cover"
+        onError={() => setFailedUris((previous) => [...previous, uri])}
+        accessibilityLabel={`Scanned ${scan.plantType || 'leaf'} photo`}
+      />
+    );
+  }
+
+  return (
+    <View style={[styles.leafPhoto, styles.photoPlaceholder]}>
+      <Ionicons name="image-outline" size={36} color={colors.textInverse} />
+      <Text style={styles.photoPlaceholderText}>Photo unavailable</Text>
+    </View>
+  );
+}
+
 export default function AIScanResultScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ diagnosis?: string; id?: string }>();
+  const params = useLocalSearchParams<{ diagnosis?: string; id?: string; sourceUri?: string }>();
   const [scan, setScan] = useState<ScanDiagnosisResponse | AIScan | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [imageFailed, setImageFailed] = useState(false);
 
   useEffect(() => {
     if (params.diagnosis) {
@@ -143,7 +168,7 @@ export default function AIScanResultScreen() {
                 This scan could not be loaded. Scan the leaf again, or check your connection.
               </Text>
               <Button title="Scan a leaf" onPress={() => router.replace('/ai/camera')} />
-              <Button title="Go back" variant="ghost" onPress={() => router.back()} />
+              <Button title="Go back" variant="ghost" onPress={() => goBack('/ai-scan')} />
             </>
           ) : (
             <>
@@ -160,7 +185,7 @@ export default function AIScanResultScreen() {
     <ScreenContainer scroll={true} padding={true}>
       <ScreenHeader
         title="Identification"
-        onBack={() => router.back()}
+        onBack={() => goBack('/ai-scan')}
         right={
           <IconButton icon="share-outline" onPress={handleShare} accessibilityLabel="Share diagnosis" />
         }
@@ -168,20 +193,7 @@ export default function AIScanResultScreen() {
 
       {/* Hero Leaf Photograph */}
       <View style={styles.imageCard}>
-        {scan.imageUrl && !imageFailed ? (
-          <Image
-            source={{ uri: scan.imageUrl }}
-            style={styles.leafPhoto}
-            resizeMode="cover"
-            onError={() => setImageFailed(true)}
-            accessibilityLabel={`Scanned ${scan.plantType || 'leaf'} photo`}
-          />
-        ) : (
-          <View style={[styles.leafPhoto, styles.photoPlaceholder]}>
-            <Ionicons name="image-outline" size={36} color={colors.textInverse} />
-            <Text style={styles.photoPlaceholderText}>Photo unavailable</Text>
-          </View>
-        )}
+        <ScanPhoto key={scan.id} scan={scan} sourceUri={params.sourceUri} />
         <View style={styles.cropBadgeOverlay}>
           <Text style={styles.cropBadgeText}>
             {isNonLeaf
@@ -338,40 +350,56 @@ export default function AIScanResultScreen() {
           </Text>
         </Card>
       ) : (
-        <Card variant="default" padding="large" style={styles.diagnosisCard}>
-          <View style={styles.diagnosisHeaderRow}>
-            <View style={styles.diagnosisTitleBlock}>
-              <Text style={styles.sectionLabel}>Identified Condition</Text>
-              <Text style={styles.diseaseTitle}>{scan?.diseaseName || 'Healthy'}</Text>
-            </View>
-            <Badge
-              status={isHealthy ? 'healthy' : isUncertain ? 'warning' : 'critical'}
-              label={isHealthy ? 'Healthy' : isUncertain ? 'Uncertain' : 'Disease Detected'}
-              size="medium"
-            />
+        <>
+          {/* Identification title (MOSS reference) */}
+          <View style={styles.idBlock}>
+            <Text style={styles.idTitle}>{scan?.diseaseName || 'Healthy'}</Text>
+            <Text style={styles.idSubtitle}>{scan?.cropName || scan?.plantType || 'Crop'}</Text>
           </View>
 
-          {/* Confidence Row */}
-          <View style={styles.confidenceRow}>
-            <Text style={styles.confidenceLabel}>Confidence Score</Text>
-            <Text style={[styles.confidenceValue, { color: getStatusColor() }]}>
-              {confidence.toFixed(1)}%
-            </Text>
-          </View>
-
-          {/* Progress Bar */}
-          <View style={styles.progressBarTrack}>
-            <View
-              style={[
-                styles.progressBarFill,
-                {
-                  width: `${Math.min(100, Math.max(5, confidence))}%`,
-                  backgroundColor: getStatusColor(),
-                },
-              ]}
-            />
-          </View>
-        </Card>
+          {/* Evidence rows: label left, verdict + status dot right */}
+          <Card variant="default" padding="none" style={styles.evidenceCard}>
+            {[
+              {
+                icon: 'leaf-outline' as const,
+                label: 'Leaf condition',
+                verdict: isHealthy ? 'Healthy' : isUncertain ? 'Uncertain' : 'Disease detected',
+                dot: getStatusColor(),
+              },
+              {
+                icon: 'pulse-outline' as const,
+                label: 'Model confidence',
+                verdict: `${confidence.toFixed(1)}%`,
+                dot: getStatusColor(),
+              },
+              ...(scan?.cropConfidence != null
+                ? [
+                    {
+                      icon: 'flower-outline' as const,
+                      label: 'Crop identified',
+                      verdict: `${(scan.cropConfidence > 1
+                        ? scan.cropConfidence
+                        : scan.cropConfidence * 100
+                      ).toFixed(1)}%`,
+                      dot: colors.status.healthy.primary,
+                    },
+                  ]
+                : []),
+            ].map((row, index, rows) => (
+              <View
+                key={row.label}
+                style={[styles.evidenceRow, index < rows.length - 1 && styles.recItemDivider]}
+                accessible
+                accessibilityLabel={`${row.label}: ${row.verdict}`}
+              >
+                <Ionicons name={row.icon} size={18} color={colors.textSecondary} />
+                <Text style={styles.evidenceLabel}>{row.label}</Text>
+                <Text style={styles.evidenceVerdict}>{row.verdict}</Text>
+                <View style={[styles.evidenceDot, { backgroundColor: row.dot }]} />
+              </View>
+            ))}
+          </Card>
+        </>
       )}
 
       {/* Top Multi-Class Predictions (only when diagnosed and available) */}
@@ -446,16 +474,16 @@ export default function AIScanResultScreen() {
       {/* Bottom Action Buttons */}
       <View style={styles.buttonWrapper}>
         <Button
-          title={isRejected ? 'Retake Leaf Photo' : 'Scan Another Plant'}
+          title={isRejected ? 'Retake leaf photo' : 'Scan another plant'}
           onPress={() => router.push('/ai/camera')}
           variant="primary"
           fullWidth
           style={styles.actionBtn}
         />
         <Button
-          title="View Historical Scans"
+          title="View scan history"
           onPress={() => router.push('/history')}
-          variant="secondary"
+          variant="ghost"
           fullWidth
         />
       </View>
@@ -464,10 +492,45 @@ export default function AIScanResultScreen() {
 }
 
 const styles = StyleSheet.create({
-  diagnosisTitleBlock: {
+  idBlock: {
+    marginBottom: spacing.lg,
+  },
+  idTitle: {
+    fontSize: typography.fontSize.screenTitle,
+    fontWeight: typography.fontWeight.bold,
+    letterSpacing: typography.letterSpacing.tight,
+    color: colors.textPrimary,
+  },
+  idSubtitle: {
+    fontSize: typography.fontSize.body,
+    color: colors.textSecondary,
+    marginTop: spacing.xs,
+  },
+  evidenceCard: {
+    marginBottom: spacing.md,
+    paddingHorizontal: spacing.cardPadding,
+  },
+  evidenceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.lg,
+  },
+  evidenceLabel: {
     flex: 1,
-    minWidth: 0,
-    marginRight: spacing.sm,
+    fontSize: typography.fontSize.body,
+    fontWeight: typography.fontWeight.medium,
+    color: colors.textPrimary,
+  },
+  evidenceVerdict: {
+    fontSize: typography.fontSize.caption,
+    color: colors.textSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  evidenceDot: {
+    width: 8,
+    height: 8,
+    borderRadius: radii.pill,
   },
   photoPlaceholder: {
     alignItems: 'center',
@@ -635,17 +698,6 @@ const styles = StyleSheet.create({
     fontSize: typography.fontSize.metricValue,
     fontVariant: ['tabular-nums'],
     fontWeight: typography.fontWeight.bold,
-  },
-  progressBarTrack: {
-    height: 10,
-    backgroundColor: colors.surfaceSubtle,
-    borderRadius: radii.pill,
-    overflow: 'hidden',
-    marginTop: spacing.xs,
-  },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: radii.pill,
   },
   predictionsCard: {
     marginBottom: spacing.md,

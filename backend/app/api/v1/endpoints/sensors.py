@@ -1,6 +1,6 @@
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status, Query
-from app.api.deps import get_current_user
+from fastapi import APIRouter, Depends, Header, HTTPException, status, Query
+from app.api.deps import get_current_user, require_device_key
 from app.models.domain import User
 from app.schemas.sensor import SensorDevice, SensorCreate
 from app.services.sensor_service import sensor_service
@@ -41,16 +41,18 @@ def create_sensor(payload: SensorCreate, user: User = Depends(get_current_user))
 @router.post("/{sensor_id}/heartbeat", response_model=SensorDevice)
 def record_sensor_heartbeat(
     sensor_id: str,
-    farm_id: str = Query("farm-1", alias="farmId"),
-    zone_id: str = Query("z-1", alias="zoneId"),
+    x_device_key: Optional[str] = Header(None, alias="X-Device-Key"),
 ):
     """
     Records a device heartbeat and transitions offline sensors back to active.
+    Requires the sensor's X-Device-Key; only sensors already paired via POST /sensors are accepted.
     """
-    sensor = sensor_service.record_heartbeat(sensor_id=sensor_id, farm_id=farm_id, zone_id=zone_id)
+    require_device_key(sensor_id, x_device_key)
+    farm_id = sensor_service.get_registered_farm_id(sensor_id)
+    sensor = sensor_service.record_heartbeat(sensor_id=sensor_id, farm_id=farm_id) if farm_id else None
     if not sensor:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Farm '{farm_id}' not found for sensor heartbeat.",
+            detail=f"Sensor '{sensor_id}' is not registered. Pair it before sending heartbeats.",
         )
     return sensor

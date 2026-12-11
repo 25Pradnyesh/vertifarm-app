@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Image, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
+import { goBack } from '../utils/navigation';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../components/ui/ScreenContainer';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
@@ -34,7 +35,7 @@ export default function FarmsScreen() {
     <ScreenContainer scroll={true} padding={true}>
       <ScreenHeader
         title="My Farms"
-        onBack={() => router.back()}
+        onBack={() => goBack('/more')}
         right={
           <IconButton
             icon="add"

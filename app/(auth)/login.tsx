@@ -11,6 +11,7 @@ import {
   ImageBackground,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { goBack } from '../../utils/navigation';
 import { Ionicons } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
 import * as Google from 'expo-auth-session/providers/google';
@@ -162,7 +163,7 @@ export default function LoginScreen() {
     <ScreenContainer scroll={true} padding={true}>
       {/* Header */}
       <View style={styles.headerRow}>
-        <IconButton icon="arrow-back" onPress={() => router.back()} accessibilityLabel="Go back" />
+        <IconButton icon="arrow-back" onPress={() => goBack('/splash')} accessibilityLabel="Go back" />
         <View style={styles.brandPill}>
           <View style={styles.logoDisc}>
             <Ionicons name="leaf" size={14} color={colors.onLime} />

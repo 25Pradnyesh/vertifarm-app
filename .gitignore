@@ -36,6 +36,12 @@ Thumbs.db
 .env
 .env.*
 
+# Arduino firmware tooling and local secrets
+/firmware/.tools/
+/firmware/.arduino/
+/firmware/**/secrets.h
+/firmware/.tmp/
+
 # typescript
 *.tsbuildinfo
 

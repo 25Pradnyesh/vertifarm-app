@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
+import { goBack } from '../../utils/navigation';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { Button } from '../../components/ui/Button';
@@ -58,7 +59,7 @@ export default function SignupScreen() {
     <ScreenContainer scroll={true} padding={true}>
       {/* Header */}
       <View style={styles.headerRow}>
-        <IconButton icon="arrow-back" onPress={() => router.back()} accessibilityLabel="Go back" />
+        <IconButton icon="arrow-back" onPress={() => goBack('/splash')} accessibilityLabel="Go back" />
         <View style={styles.stepPill}>
           <Text style={styles.stepText}>New account</Text>
         </View>

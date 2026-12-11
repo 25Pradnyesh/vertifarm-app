@@ -54,6 +54,6 @@ export const mockCameraCapture: CameraCapture = {
   zoneName: 'Greenhouse 1 - Zone 1',
   imageUrl: 'https://images.unsplash.com/photo-1530836369250-ef72a3f5cda8?w=800',
   timestamp: '10:30 AM',
-  isLive: true,
+  isLive: false,
   nextCaptureIn: '04:52',
 };

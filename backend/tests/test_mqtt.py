@@ -2,6 +2,7 @@ import json
 from unittest.mock import Mock
 
 import pytest
+from app.core.security import derive_device_key
 from app.db.session import db
 from app.models.domain import SensorReading
 from app.services import mqtt_service as mqtt_module
@@ -295,13 +296,13 @@ def test_api_readings_history(client, auth_headers):
 def test_api_telemetry_http_ingest_valid(client, auth_headers):
     mqtt_service.dedup.clear()
     payload = {
-        "sensorId": "s-http-1",
+        "sensorId": "s-1",
         "metric": "tds",
         "value": 640.0,
         "unit": "ppm",
         "farmId": "farm-1",
     }
-    response = client.post("/api/v1/telemetry/ingest", json=payload, headers=auth_headers)
+    response = client.post("/api/v1/telemetry/ingest", json=payload, headers={"X-Device-Key": derive_device_key("s-1")})
     assert response.status_code == 201
     data = response.json()
     assert data["metric"] == "tds"
@@ -310,9 +311,9 @@ def test_api_telemetry_http_ingest_valid(client, auth_headers):
 
 def test_api_telemetry_http_ingest_invalid(client, auth_headers):
     payload = {
-        "sensorId": "s-bad",
+        "sensorId": "s-1",
         "metric": "invalid_metric",
         "value": 999.0,
     }
-    response = client.post("/api/v1/telemetry/ingest", json=payload, headers=auth_headers)
+    response = client.post("/api/v1/telemetry/ingest", json=payload, headers={"X-Device-Key": derive_device_key("s-1")})
     assert response.status_code == 422

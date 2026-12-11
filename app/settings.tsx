@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image, Switch, Alert, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
+import { goBack } from '../utils/navigation';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../components/ui/ScreenContainer';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
@@ -44,7 +45,7 @@ export default function SettingsScreen() {
 
   return (
     <ScreenContainer scroll={true} padding={true}>
-      <ScreenHeader title="Settings" onBack={() => router.back()} />
+      <ScreenHeader title="Settings" onBack={() => goBack('/more')} />
 
       {/* User Profile Card */}
       <Card variant="default" padding="medium" style={styles.profileCard}>

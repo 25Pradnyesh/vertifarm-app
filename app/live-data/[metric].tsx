@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { goBack } from '../../utils/navigation';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { Card } from '../../components/ui/Card';
@@ -69,7 +70,7 @@ export default function LiveDataScreen() {
     <ScreenContainer scroll={true} padding={true}>
       <ScreenHeader
         title="Live Data"
-        onBack={() => router.back()}
+        onBack={() => goBack('/')}
         right={(
           <IconButton
             icon="sparkles-outline"

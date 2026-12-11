@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
+import { goBack } from '../utils/navigation';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../components/ui/ScreenContainer';
 import { Card } from '../components/ui/Card';
@@ -53,7 +54,7 @@ export default function RecommendationsScreen() {
 
   return (
     <ScreenContainer scroll={true} padding={true}>
-      <ScreenHeader title="Recommendations" onBack={() => router.back()} />
+      <ScreenHeader title="Recommendations" onBack={() => goBack('/more')} />
 
       {/* Tab Switcher Pills (For You / General) */}
       <View style={styles.tabsRow}>

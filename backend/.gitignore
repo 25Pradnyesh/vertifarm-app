@@ -1,0 +1,3 @@
+/uploads/
+/.pytest_tmp/
+!/.env.example

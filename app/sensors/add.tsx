@@ -1,6 +1,6 @@
 import React, { useState, ComponentProps } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView, Alert } from 'react-native';
-import { useRouter } from 'expo-router';
+import { goBack } from '../../utils/navigation';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { ScreenHeader } from '../../components/ui/ScreenHeader';
@@ -24,7 +24,6 @@ const SENSOR_MODELS: Array<{ id: string; name: string; metric: string; icon: Ico
 const ZONES = ['Zone 1 (Tomatoes)', 'Zone 2 (Lettuce)', 'Zone 3 (Microgreens)'];
 
 export default function AddSensorScreen() {
-  const router = useRouter();
   const [selectedModel, setSelectedModel] = useState('DHT22');
   const [sensorName, setSensorName] = useState('Greenhouse 1 - Canopy Sensor');
   const [selectedZone, setSelectedZone] = useState('Zone 1 (Tomatoes)');
@@ -44,14 +43,14 @@ export default function AddSensorScreen() {
     Alert.alert(
       'Sensor Paired Successfully',
       `Device "${sensorName}" has been registered to ${selectedZone}. Telemetry will start syncing.`,
-      [{ text: 'OK', onPress: () => router.back() }]
+      [{ text: 'OK', onPress: () => goBack('/sensors') }]
     );
   };
 
   return (
     <ScreenContainer scroll={false} padding={false}>
       <View style={styles.headerWrap}>
-        <ScreenHeader title="Add Sensor" onBack={() => router.back()} />
+        <ScreenHeader title="Add Sensor" onBack={() => goBack('/sensors')} />
       </View>
 
       <ScrollView

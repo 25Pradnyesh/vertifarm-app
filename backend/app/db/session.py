@@ -310,7 +310,7 @@ class InMemoryDatabase:
             zone_name="Greenhouse 1 - Zone 1",
             image_url="https://images.unsplash.com/photo-1530836369250-ef72a3f5cda8?w=800",
             timestamp="10:30 AM",
-            is_live=True,
+            is_live=False,
             next_capture_in="04:52",
         )
 

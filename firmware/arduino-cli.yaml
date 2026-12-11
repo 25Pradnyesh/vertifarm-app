@@ -1,0 +1,11 @@
+board_manager:
+  additional_urls:
+    - https://espressif.github.io/arduino-esp32/package_esp32_index.json
+directories:
+  data: C:/Users/pradn/AppData/Local/Arduino15
+  downloads: D:/farm-app/firmware/.arduino/downloads
+  user: D:/farm-app/firmware/.arduino/user
+build_cache:
+  path: D:/farm-app/firmware/.arduino/cache
+metrics:
+  enabled: false

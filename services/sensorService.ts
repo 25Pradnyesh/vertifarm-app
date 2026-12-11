@@ -3,6 +3,7 @@ import { mockSensors } from '../data/mock/mockSensors';
 import { TelemetrySummary, SensorDevice, SensorReading, MetricType } from '../types';
 import { config } from '../constants/config';
 import { apiClient, canUseDemoFallback } from './apiClient';
+import { authService } from './authService';
 
 function getMockLatestReadings(): SensorReading[] {
   return mockTelemetry.map((t, idx) => ({
@@ -194,7 +195,12 @@ export const sensorService = {
     }
 
     try {
-      const wsUrl = apiClient.getWsUrl('/telemetry/ws');
+      const token = authService.getCurrentUser()?.accessToken;
+      if (!token) {
+        return () => {};
+      }
+      // Browsers cannot set WebSocket headers, so the session token goes in the query string.
+      const wsUrl = apiClient.getWsUrl(`/telemetry/ws?token=${encodeURIComponent(token)}`);
       const ws = new WebSocket(wsUrl);
 
       ws.onmessage = (event) => {

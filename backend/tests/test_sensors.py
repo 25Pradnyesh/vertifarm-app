@@ -41,12 +41,14 @@ def test_create_sensor(client, auth_headers):
 def test_sensor_heartbeat_and_offline_timeout(client, auth_headers):
     from app.core.config import settings
     from app.db.session import db
-    from app.services.sensor_service import sensor_service
+    from app.core.security import derive_device_key
 
     sensor_id = "s-test-heartbeat"
+    device_headers = {"X-Device-Key": derive_device_key(sensor_id)}
     orig_timeout = settings.SENSOR_OFFLINE_TIMEOUT_SECONDS
+    db.record_heartbeat(sensor_id=sensor_id, farm_id="farm-1", zone_id="z-1")  # paired device
     try:
-        resp = client.post(f"/api/v1/sensors/{sensor_id}/heartbeat?farmId=farm-1&zoneId=z-1")
+        resp = client.post(f"/api/v1/sensors/{sensor_id}/heartbeat", headers=device_headers)
         assert resp.status_code == 200
         assert resp.json()["status"] == "active"
 
@@ -57,7 +59,7 @@ def test_sensor_heartbeat_and_offline_timeout(client, auth_headers):
         assert check.json()["status"] == "offline"
 
         # Reconnect via heartbeat
-        rec = client.post(f"/api/v1/sensors/{sensor_id}/heartbeat?farmId=farm-1&zoneId=z-1")
+        rec = client.post(f"/api/v1/sensors/{sensor_id}/heartbeat", headers=device_headers)
         assert rec.status_code == 200
         assert rec.json()["status"] == "active"
     finally:

@@ -7,6 +7,12 @@ import { config } from '../constants/config';
 import { apiClient, canUseDemoFallback } from './apiClient';
 import { authService } from './authService';
 
+function resolveImageUrl<T extends AIScan | CameraCapture>(item: T): T {
+  if (!item.imageUrl.startsWith('/')) return item;
+  const backend = apiClient.getBaseUrl().replace(/\/api\/v1$/, '');
+  return { ...item, imageUrl: `${backend}${item.imageUrl}` };
+}
+
 /**
  * AI Service
  * Abstraction layer for AI plant health and camera monitoring.
@@ -49,7 +55,8 @@ export const aiService = {
         if (options?.farmId) {
           formData.append('farm_id', options.farmId);
         }
-        return await apiClient.postMultipart<ScanDiagnosisResponse>('/ai/scans/diagnose', formData);
+        const diagnosis = await apiClient.postMultipart<ScanDiagnosisResponse>('/ai/scans/diagnose', formData);
+        return resolveImageUrl(diagnosis);
       } else {
         // React Native (iOS/Android): Use expo-file-system native multipart upload.
         // This streams the file directly via Android OkHttp / iOS NSURLSession, bypassing
@@ -93,7 +100,8 @@ export const aiService = {
           throw new Error(`Diagnosis upload failed (${uploadResult.status}): ${errorDetail}`);
         }
 
-        return JSON.parse(uploadResult.body) as ScanDiagnosisResponse;
+        const diagnosis: ScanDiagnosisResponse = JSON.parse(uploadResult.body);
+        return resolveImageUrl(diagnosis);
       }
     }
 
@@ -149,7 +157,8 @@ export const aiService = {
   async getRecentScans(): Promise<AIScan[]> {
     if (apiClient.isConfigured()) {
       try {
-        return await apiClient.get<AIScan[]>('/ai/scans');
+        const scans = await apiClient.get<AIScan[]>('/ai/scans');
+        return scans.map(resolveImageUrl);
       } catch (err) {
         if (!canUseDemoFallback(err)) {
           throw err;
@@ -169,7 +178,7 @@ export const aiService = {
   async getScanById(id: string): Promise<AIScan | null> {
     if (apiClient.isConfigured()) {
       try {
-        return await apiClient.get<AIScan>(`/ai/scans/${id}`);
+        return resolveImageUrl(await apiClient.get<AIScan>(`/ai/scans/${id}`));
       } catch (err: any) {
         if (err?.message?.includes('404')) {
           return null;
@@ -192,7 +201,7 @@ export const aiService = {
   async getCameraStatus(): Promise<CameraCapture> {
     if (apiClient.isConfigured()) {
       try {
-        return await apiClient.get<CameraCapture>('/ai/camera/status');
+        return resolveImageUrl(await apiClient.get<CameraCapture>('/ai/camera/status'));
       } catch (err) {
         if (!canUseDemoFallback(err)) {
           throw err;

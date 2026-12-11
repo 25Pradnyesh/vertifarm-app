@@ -4,7 +4,7 @@ import io
 from pathlib import Path
 from threading import get_ident
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import ANY, Mock
 
 from PIL import Image
 from starlette.datastructures import UploadFile
@@ -76,6 +76,16 @@ def test_diagnose_scan_file(client, auth_headers):
     data = response.json()
 
     assert "id" in data
+    image_url = data["imageUrl"]
+    assert image_url.startswith("/uploads/")
+    assert (scans.settings.CAMERA_UPLOAD_DIR / Path(image_url).name).read_bytes() == leaf_bytes
+    served_image = client.get(image_url)
+    assert served_image.status_code == 200
+    assert served_image.content == leaf_bytes
+    detail = client.get(f"/api/v1/ai/scans/{data['id']}", headers=auth_headers)
+    assert detail.json()["imageUrl"] == image_url
+    recent = client.get("/api/v1/ai/scans", headers=auth_headers).json()
+    assert any(scan["id"] == data["id"] and scan["imageUrl"] == image_url for scan in recent)
     assert data["isLeaf"] is True
     assert data["status"] == "diagnosed"
     assert data["rejectionReason"] is None
@@ -116,9 +126,10 @@ def test_multipart_diagnosis_bounds_upload_read(client, auth_headers, monkeypatc
     diagnose.assert_not_called()
 
 
-def test_multipart_diagnosis_runs_inference_off_event_loop(test_user, monkeypatch):
+def test_multipart_diagnosis_runs_inference_off_event_loop(test_user, monkeypatch, tmp_path):
     payload = b"\x89PNG\r\n\x1a\n" + bytes(4)
     monkeypatch.setattr(scans.settings, "AI_MAX_UPLOAD_SIZE_BYTES", len(payload))
+    monkeypatch.setattr(scans.settings, "CAMERA_UPLOAD_DIR", tmp_path)
     worker_threads = []
     diagnosis = SimpleNamespace(timingBreakdown={})
 
@@ -142,7 +153,7 @@ def test_multipart_diagnosis_runs_inference_off_event_loop(test_user, monkeypatc
     assert worker_threads[0] != loop_thread
     inference.assert_called_once_with(
         image_bytes=payload, filename="leaf.png", user_id=test_user.id,
-        farm_id="farm-1", request_id="request-1",
+        farm_id="farm-1", request_id="request-1", image_url=ANY,
     )
 
 

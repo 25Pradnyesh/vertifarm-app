@@ -1,6 +1,15 @@
 from fastapi import APIRouter, HTTPException, status
 from app.schemas.auth import GoogleAuthRequest, LoginRequest, SignupRequest, TokenResponse
 from app.services.auth_service import auth_service
+from app.core.config import settings
+
+def _require_dev_email_auth() -> None:
+    # Email accounts have no password store yet, so passwordless email auth is dev-only.
+    if not settings.ALLOW_DEV_AUTH:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Email sign-in is not available on this server. Sign in with Google.",
+        )
 
 router = APIRouter()
 
@@ -20,8 +29,9 @@ def authenticate_google(payload: GoogleAuthRequest):
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest):
     """
-    Authenticates operator with email and password.
+    Development-only passwordless email login (requires ALLOW_DEV_AUTH=true).
     """
+    _require_dev_email_auth()
     try:
         return auth_service.login_with_email(payload.email, payload.password)
     except Exception as e:
@@ -33,8 +43,9 @@ def login(payload: LoginRequest):
 @router.post("/signup", response_model=TokenResponse)
 def signup(payload: SignupRequest):
     """
-    Registers a new grower account.
+    Development-only email signup (requires ALLOW_DEV_AUTH=true).
     """
+    _require_dev_email_auth()
     try:
         return auth_service.signup_with_email(payload.name, payload.email, payload.password)
     except Exception as e:

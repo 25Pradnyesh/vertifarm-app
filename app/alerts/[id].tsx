@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Alert } from 'react-native';
 import { useLocalSearchParams, useRouter, Href } from 'expo-router';
+import { goBack } from '../../utils/navigation';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { ScreenHeader } from '../../components/ui/ScreenHeader';
@@ -36,7 +37,7 @@ export default function AlertDetailsScreen() {
       return;
     }
     Alert.alert('Alert resolved', 'This alert is marked as resolved.', [
-      { text: 'Done', onPress: () => router.back() },
+      { text: 'Done', onPress: () => goBack('/alerts') },
     ]);
   };
 
@@ -54,7 +55,7 @@ export default function AlertDetailsScreen() {
 
   return (
     <ScreenContainer scroll={true} padding={true}>
-      <ScreenHeader title="Alert Details" onBack={() => router.back()} />
+      <ScreenHeader title="Alert Details" onBack={() => goBack('/alerts')} />
 
       {/* Hero Severity Card */}
       <Card variant="default" padding="large" style={styles.heroCard}>

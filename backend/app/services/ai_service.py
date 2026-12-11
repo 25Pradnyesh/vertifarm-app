@@ -827,7 +827,7 @@ class AIService:
         """
         Retrieves historical AI plant health diagnosis scans.
         """
-        scans = [s for s in db.scans.values() if s.user_id == user_id or s.user_id == "usr-default"]
+        scans = [s for s in db.scans.copy().values() if s.user_id == user_id or s.id == "scan-1"]
         # Return newest first
         return [
             AIScan(
@@ -859,7 +859,7 @@ class AIService:
         Retrieves specific scan details.
         """
         s = db.scans.get(scan_id)
-        if not s:
+        if not s or (s.user_id != user_id and s.id != "scan-1"):
             return None
         return AIScan(
             id=s.id,
@@ -887,7 +887,12 @@ class AIService:
         """
         Retrieves optical camera status.
         """
-        cam = next(iter(db.camera_captures.values()), None)
+        owned_farm_ids = {farm.id for farm in db.farms.copy().values() if farm.owner_id == user_id}
+        cam = max(
+            (capture for capture in db.camera_captures.copy().values() if capture.farm_id in owned_farm_ids),
+            key=lambda capture: capture.timestamp,  # UTC ISO timestamps sort after the seed's time-only value.
+            default=None,
+        )
         if cam:
             return CameraCapture(
                 id=cam.id,
@@ -904,7 +909,7 @@ class AIService:
             zoneName="Greenhouse 1 - Zone 1",
             imageUrl="https://images.unsplash.com/photo-1530836369250-ef72a3f5cda8?w=800",
             timestamp="10:30 AM",
-            isLive=True,
+            isLive=False,
             nextCaptureIn="04:52",
         )
 

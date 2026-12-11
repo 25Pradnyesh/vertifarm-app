@@ -27,6 +27,11 @@ class SensorService:
                     marked_offline.append(sensor.id)
         return marked_offline
 
+    def get_registered_farm_id(self, sensor_id: str) -> Optional[str]:
+        """Farm a sensor was paired to, or None if the sensor is not registered."""
+        sensor = db.sensors.get(sensor_id)
+        return sensor.farm_id if sensor else None
+
     def record_heartbeat(
         self,
         sensor_id: str,

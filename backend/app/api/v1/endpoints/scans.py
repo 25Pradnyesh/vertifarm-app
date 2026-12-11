@@ -1,13 +1,14 @@
 import base64
+from datetime import datetime, timezone
 import logging
 from pathlib import Path
 from typing import List, Optional
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile, status
 from starlette.concurrency import run_in_threadpool
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_device_key
 from app.core.config import settings
 from app.models.domain import User
 from app.schemas.scan import (
@@ -17,44 +18,18 @@ from app.schemas.scan import (
     ScanDiagnosisResponse,
 )
 from app.services.ai_service import ai_service
+from app.services.camera_service import (
+    CAMERA_UPLOADS_NAME,
+    get_camera_registration,
+    save_and_diagnose_camera_image,
+    save_and_diagnose_image,
+    validate_image_payload,
+)
+from app.services.supabase_camera_sync import supabase_camera_sync
 
 logger = logging.getLogger("vertifarm.api.scans")
 router = APIRouter()
-
-
-def validate_image_payload(contents: bytes) -> None:
-    """
-    Validates upload size and image magic bytes (JPEG, PNG, WEBP).
-    Prevents DOS via large payloads and rejects malformed image streams early.
-    """
-    if not contents:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Empty file uploaded. Please upload a valid image.",
-        )
-
-    if len(contents) > settings.AI_MAX_UPLOAD_SIZE_BYTES:
-        max_mb = settings.AI_MAX_UPLOAD_SIZE_BYTES // (1024 * 1024)
-        raise HTTPException(
-            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-            detail=f"Uploaded file exceeds maximum permitted size of {max_mb} MB.",
-        )
-
-    if len(contents) < 12:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Image decoding failed: File is too small to be a valid image.",
-        )
-
-    is_jpeg = contents.startswith(b"\xff\xd8\xff")
-    is_png = contents.startswith(b"\x89PNG\r\n\x1a\n")
-    is_webp = contents.startswith(b"RIFF") and contents[8:12] == b"WEBP"
-
-    if not (is_jpeg or is_png or is_webp):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Image decoding failed: Unsupported image format. Allowed formats are JPEG, PNG, and WEBP.",
-        )
+camera_router = APIRouter()
 
 
 @router.get("/scans", response_model=List[AIScan])
@@ -97,11 +72,9 @@ async def diagnose_scan_file(
         t_read_start = time.perf_counter()
         contents = await file.read(settings.AI_MAX_UPLOAD_SIZE_BYTES + 1)
         upload_read_ms = round((time.perf_counter() - t_read_start) * 1000.0, 2)
-        validate_image_payload(contents)
-
         diagnosis = await run_in_threadpool(
-            ai_service.diagnose_image,
-            image_bytes=contents,
+            save_and_diagnose_image,
+            contents,
             filename=file.filename,
             user_id=user.id,
             farm_id=farm_id or "farm-1",
@@ -219,6 +192,50 @@ def diagnose_scan_json(
         )
 
 
+@camera_router.post("/upload", response_model=ScanDiagnosisResponse)
+async def upload_camera_image(
+    request: Request,
+    camera_id: str = Header(..., alias="X-Camera-Id"),
+    x_device_key: Optional[str] = Header(None, alias="X-Device-Key"),
+) -> ScanDiagnosisResponse:
+    """Accepts a raw JPEG capture from a registered camera and stores its diagnosis."""
+    require_device_key(camera_id, x_device_key if x_device_key and x_device_key.isascii() else None)
+    sensor, farm = get_camera_registration(camera_id)
+
+    content_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
+    if content_type != "image/jpeg":
+        raise HTTPException(status_code=400, detail="Expected Content-Type: image/jpeg.")
+
+    limit = settings.AI_MAX_UPLOAD_SIZE_BYTES + 1
+    payload = bytearray()
+    async for chunk in request.stream():
+        payload.extend(chunk[:limit - len(payload)])
+        if len(payload) == limit:
+            break
+    timestamp = datetime.now(timezone.utc).isoformat(timespec="microseconds")
+    try:
+        return await run_in_threadpool(
+            save_and_diagnose_camera_image,
+            bytes(payload), sensor, farm, timestamp,
+            jpeg_only=True,
+            image_url_for=lambda name: str(request.url_for(CAMERA_UPLOADS_NAME, path=name)),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Image decoding failed.") from exc
+    except RuntimeError as exc:
+        logger.exception("Camera diagnosis failed")
+        raise HTTPException(status_code=503, detail="AI inference unavailable.") from exc
+
+
+@camera_router.post("/sync")
+def sync_camera_images(user: User = Depends(get_current_user)) -> dict[str, int]:
+    """Check Supabase Storage for new captures immediately."""
+    if not supabase_camera_sync.is_configured:
+        raise HTTPException(status_code=503, detail="Supabase camera sync is not configured.")
+    return {"processed": supabase_camera_sync.sync_once()}
+
+
+@camera_router.get("/status", response_model=CameraCapture)
 @router.get("/camera/status", response_model=CameraCapture)
 def get_camera_status(user: User = Depends(get_current_user)):
     """

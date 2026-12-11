@@ -38,6 +38,13 @@ def create_access_token(data: Dict[str, Any], expires_delta_seconds: Optional[in
 
     return f"{header_b64}.{payload_b64}.{sig_b64}"
 
+def derive_device_key(sensor_id: str) -> str:
+    """Per-device credential: HMAC-SHA256(DEVICE_SECRET, sensor_id), hex-encoded."""
+    return hmac.new(settings.DEVICE_SECRET.encode('utf-8'), sensor_id.encode('utf-8'), hashlib.sha256).hexdigest()
+
+def verify_device_key(sensor_id: str, device_key: Optional[str]) -> bool:
+    return bool(device_key) and hmac.compare_digest(device_key, derive_device_key(sensor_id))
+
 def verify_access_token(token: str) -> Optional[Dict[str, Any]]:
     """
     Validates signature and expiration of an HS256 JWT access token.

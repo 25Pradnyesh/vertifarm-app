@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert, Image } from 'react-native';
 import { useRouter } from 'expo-router';
+import { goBack } from '../utils/navigation';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../components/ui/ScreenContainer';
 import { Card } from '../components/ui/Card';
@@ -82,7 +83,7 @@ export default function HistoryScreen() {
     <ScreenContainer scroll={true} padding={true}>
       <ScreenHeader
         title="History"
-        onBack={() => router.back()}
+        onBack={() => goBack('/more')}
         right={(
           <IconButton
             icon="sync-outline"

@@ -1,6 +1,6 @@
 from typing import Optional
 from fastapi import Header, HTTPException, status, Depends
-from app.core.security import verify_access_token
+from app.core.security import verify_access_token, verify_device_key
 from app.core.config import settings
 from app.db.session import db
 from app.models.domain import User
@@ -18,7 +18,18 @@ def get_current_user(authorization: Optional[str] = Header(None)) -> User:
         )
 
     token = authorization.split(" ")[1].strip()
+    user = get_user_from_token(token)
+    if user:
+        return user
 
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or expired authentication token.",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+def get_user_from_token(token: str) -> Optional[User]:
+    """Resolves a user from a session JWT (or a dev token in dev mode); None if invalid."""
     # 1. Standard HS256 JWT signature and expiration verification
     payload = verify_access_token(token)
     if payload:
@@ -48,8 +59,12 @@ def get_current_user(authorization: Optional[str] = Header(None)) -> User:
                 })
             return user
 
-    raise HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Invalid or expired authentication token.",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
+    return None
+
+def require_device_key(sensor_id: str, x_device_key: Optional[str]) -> None:
+    """Rejects edge-device requests whose X-Device-Key does not match the sensor id."""
+    if not verify_device_key(sensor_id, x_device_key):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing or invalid device credentials. Expected 'X-Device-Key' for this sensor.",
+        )

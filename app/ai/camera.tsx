@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { goBack } from '../../utils/navigation';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
@@ -19,6 +20,17 @@ import { typography } from '../../constants/typography';
 import { spacing } from '../../constants/spacing';
 import { radii } from '../../constants/radii';
 import { aiService } from '../../services/aiService';
+import { CameraCapture } from '../../types';
+
+const CAMERA_POLL_MS = 10000;
+
+/** Backend sends UTC ISO times; show local clock time, or the raw value if unparseable. */
+const formatCaptureTime = (ts: string): string => {
+  const date = new Date(ts);
+  return Number.isNaN(date.getTime())
+    ? ts
+    : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+};
 
 const SAMPLE_LEAF_IMAGES = [
   {
@@ -46,6 +58,28 @@ export default function CameraFeedScreen() {
     'https://images.unsplash.com/photo-1530836369250-ef72a3f5cda8?w=800'
   );
   const [analysisStatus, setAnalysisStatus] = useState<string>('');
+  const [edgeCam, setEdgeCam] = useState<CameraCapture | null>(null);
+  const edgeCamUri = edgeCam?.isLive ? edgeCam.imageUrl : null;
+  const showingEdgeCam = edgeCamUri !== null && selectedUri === edgeCamUri;
+
+  // Poll the ESP32-CAM's latest uploaded frame so the viewfinder shows the real greenhouse.
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const status = await aiService.getCameraStatus();
+        if (active) setEdgeCam(status);
+      } catch (err) {
+        console.warn('Camera status unavailable:', err);
+      }
+    };
+    load();
+    const timer = setInterval(load, CAMERA_POLL_MS);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
 
   /**
    * Run diagnosis on an image URI and navigate to results screen
@@ -65,6 +99,7 @@ export default function CameraFeedScreen() {
         pathname: '/ai/result',
         params: {
           diagnosis: JSON.stringify(diagnosis),
+          sourceUri: uri,
         },
       });
     } catch (err: any) {
@@ -160,7 +195,7 @@ export default function CameraFeedScreen() {
       <ScreenHeader
         title="Leaf scan"
         tone="dark"
-        onBack={() => router.back()}
+        onBack={() => goBack('/ai-scan')}
         right={
           <IconButton
             icon="images-outline"
@@ -183,7 +218,9 @@ export default function CameraFeedScreen() {
 
         <View style={styles.onBadge}>
           <View style={styles.greenDot} />
-          <Text style={styles.onText}>AI ready</Text>
+          <Text style={styles.onText}>
+            {showingEdgeCam ? `Live · ${formatCaptureTime(edgeCam?.timestamp ?? '')}` : 'AI ready'}
+          </Text>
         </View>
 
         {/* Viewfinder Target Brackets */}
@@ -212,6 +249,21 @@ export default function CameraFeedScreen() {
       {/* Quick Sample Presets */}
       <Text style={styles.sampleSectionLabel}>Sample leaves</Text>
       <View style={styles.thumbnailsRow}>
+        {edgeCamUri && (
+          <TouchableOpacity
+            style={[styles.thumbnailWrapper, showingEdgeCam && styles.selectedThumbnail]}
+            onPress={() => setSelectedUri(edgeCamUri)}
+            disabled={isDiagnosing}
+            accessibilityRole="button"
+            accessibilityLabel={`Latest frame from ${edgeCam?.cameraId}`}
+            accessibilityState={{ selected: showingEdgeCam, disabled: isDiagnosing }}
+          >
+            <Image source={{ uri: edgeCamUri }} style={styles.thumbnail} />
+            <View style={styles.liveTag}>
+              <Text style={styles.liveTagText}>LIVE</Text>
+            </View>
+          </TouchableOpacity>
+        )}
         {SAMPLE_LEAF_IMAGES.map((sample, index) => (
           <TouchableOpacity
             key={`sample-${index}`}
@@ -425,6 +477,19 @@ const styles = StyleSheet.create({
   },
   selectedThumbnail: {
     borderColor: colors.lime,
+  },
+  liveTag: {
+    position: 'absolute',
+    top: spacing.xs,
+    left: spacing.xs,
+    backgroundColor: colors.lime,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.xs,
+  },
+  liveTagText: {
+    fontSize: typography.fontSize.eyebrow,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.onLime,
   },
   thumbnail: {
     width: '100%',
